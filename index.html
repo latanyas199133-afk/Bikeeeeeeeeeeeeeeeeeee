@@ -80,13 +80,19 @@ function platformSurfaceAt(x,z){
  return h;
 }
 function enteredPlatformRamp(b){
- // A ground-level bike only joins a skyway by crossing its outer ramp
- // edge while moving inward. Being underneath a deck never counts.
+ // Detect the bike crossing the actual outer edge of a ramp using the
+ // complete frame segment, not just its final position. The lane tolerance
+ // matches the full 13-unit ramp width, including its usable edges.
+ const px=b.prevX??b.x,pz=b.prevZ??b.z;
  for(const laneZ of platformLanes){
-  if(Math.abs(b.z-laneZ)<=5.8 && Math.abs(b.prevX)>128 && Math.abs(b.x)<=128 && Math.abs(b.x)<Math.abs(b.prevX))return true;
+  if(Math.abs(b.z-laneZ)>6.45 && Math.abs(pz-laneZ)>6.45)continue;
+  if(px>128 && b.x<=128 && b.x<px)return true;
+  if(px< -128 && b.x>=-128 && b.x>px)return true;
  }
  for(const laneX of verticalPlatformLanes){
-  if(Math.abs(b.x-laneX)<=5.8 && Math.abs(b.prevZ)>128 && Math.abs(b.z)<=128 && Math.abs(b.z)<Math.abs(b.prevZ))return true;
+  if(Math.abs(b.x-laneX)>6.45 && Math.abs(px-laneX)>6.45)continue;
+  if(pz>128 && b.z<=128 && b.z<pz)return true;
+  if(pz< -128 && b.z>=-128 && b.z>pz)return true;
  }
  return false;
 }
