@@ -187,7 +187,7 @@ function addTrail(b){const geo=new THREE.BoxGeometry(.12,1.05,1.8);const m=new T
 function reset(){for(const k of Object.keys(keys))setKey(k,false);for(const b of bikes){scene.remove(b.group);b.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else if(o.material)o.material.dispose()})}bikes.length=0;for(const t of trailMarks){scene.remove(t.mesh);t.mesh.geometry.dispose();if(Array.isArray(t.mesh.material))t.mesh.material.forEach(m=>m.dispose());else t.mesh.material.dispose()}trailMarks.length=0;bikes.push(makeBike(0x19eaff,-240,-240,Math.PI/2));bikes.push(makeBike(0xff3b91,240,-240,0,true));bikes.push(makeBike(0xffc23a,240,240,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-240,240,Math.PI,true));bikes.push(makeBike(0x45f06b,0,-270,0,true));elapsed=0;score=0;kos=0;scoreEl.textContent='00000';kosEl.textContent='0';rivalsEl.textContent='4';speedEl.textContent='0';last=0;running=true;paused=false;cameraReady=false;updateCamera();document.querySelector('#card h1').textContent='NEON CIRCUIT';resultEl.textContent='4 rivals · 4× arena · elevated skyways · self-trail collisions';startBtn.textContent='START RACE';overlay.style.display='none';statusEl.textContent=' • LIVE';}
 function steer(b,dir,dt){b.angle+=dir*2.15*dt*(.7+Math.min(b.speed/30,.5));}
 function move(b,dt){if(!b.alive)return;let turn=0;if(!b.ai){turn=(keys.left?1:0)+(keys.right?-1:0);if(turn)steer(b,turn,dt);b.speed=THREE.MathUtils.damp(b.speed,35,2.4,dt)}else{b.think-=dt;if(b.think<=0){b.think=.12+Math.random()*.16;let best=0,bestScore=-1e12;for(const d of [-1,0,1]){const a=wrap(b.angle+d*.72);let x=b.x,z=b.z,danger=0,clearance=999;for(let k=1;k<=18;k++){x+=Math.sin(a)*2.15;z+=Math.cos(a)*2.15;const edge=Math.min(LIMIT-Math.abs(x),LIMIT-Math.abs(z));clearance=Math.min(clearance,edge);if(edge<2.8)danger+=(2.8-edge)*95;for(const t of trailMarks){if(t.born<elapsed-TRAIL_LIFE||Math.abs((t.height||0)-b.y)>.9)continue;const ta=t.mesh.rotation.y,tx=Math.sin(ta)*.9,tz=Math.cos(ta)*.9;const dist=segmentDistance(x,z,t.mesh.position.x-tx,t.mesh.position.z-tz,t.mesh.position.x+tx,t.mesh.position.z+tz);if(dist<1.25)danger+=(1.25-dist)*115}for(const other of bikes){if(other===b||!other.alive)continue;const ox=other.x+Math.sin(other.angle)*other.speed*.55,oz=other.z+Math.cos(other.angle)*other.speed*.55;const dist=Math.hypot(x-ox,z-oz);if(dist<3.2)danger+=(3.2-dist)*18}}const forward=Math.sin(a)*Math.sin(b.angle)+Math.cos(a)*Math.cos(b.angle);const value=-danger+clearance*.55+forward*2+Math.random()*1.2;if(value>bestScore){bestScore=value;best=d}}b.turn=best}steer(b,b.turn,dt);b.speed=THREE.MathUtils.damp(b.speed,32,2,dt)}
-b.prevX=b.x;b.prevZ=b.z;
+b.prevX=b.x;b.prevZ=b.z;b.prevY=b.y;
 // Continuous wall collision: reach the impact point, reflect, then use the
 // remaining frame time to travel away from the wall instead of snapping.
 let remaining=dt;
@@ -212,7 +212,40 @@ else{b.platformRide=false;if(b.y>0){b.vy=(b.vy||0)-18*dt;b.y=Math.max(0,b.y+b.vy
 b.group.position.set(b.x,b.y,b.z);b.group.rotation.y=b.angle;b.trailTimer-=dt;if(b.trailTimer<=0){addTrail(b);b.trailTimer=.04}}
 function wrap(a){while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;return a}
 function segmentDistance(px,pz,ax,az,bx,bz){const vx=bx-ax,vz=bz-az,len=vx*vx+vz*vz;if(len<1e-8)return Math.hypot(px-ax,pz-az);const t=THREE.MathUtils.clamp(((px-ax)*vx+(pz-az)*vz)/len,0,1);return Math.hypot(px-(ax+t*vx),pz-(az+t*vz))}
-function collide(){for(const b of bikes){if(!b.alive)continue;const ax=b.prevX??b.x,az=b.prevZ??b.z;for(const t of trailMarks){if(t.born<elapsed-TRAIL_LIFE||elapsed-t.born<.42||Math.abs((t.height||0)-b.y)>.9)continue;const ta=t.mesh.rotation.y,tx=Math.sin(ta)*.9,tz=Math.cos(ta)*.9;const hit=segmentDistance(t.mesh.position.x-tx,t.mesh.position.z-tz,ax,az,b.x,b.z);const hit2=segmentDistance(t.mesh.position.x+tx,t.mesh.position.z+tz,ax,az,b.x,b.z);const cross=Math.min(hit,hit2,segmentDistance(t.mesh.position.x,t.mesh.position.z,ax,az,b.x,b.z));if(cross<.88){b.alive=false;scene.remove(b.group);if(b.ai&&t.owner===bikes[0]){kos++;score+=1000}break}}if(!b.alive)continue;for(const other of bikes){if(other===b||!other.alive)continue;const d=segmentDistance(other.x,other.z,ax,az,b.x,b.z);if(d<1.05){if(b.ai){b.alive=false;scene.remove(b.group);if(other===bikes[0]){kos++;score+=1000}}else if(other.ai){other.alive=false;scene.remove(other.group);kos++;score+=1000}}}}}
+function collide(){
+ for(const b of bikes){
+  if(!b.alive)continue;
+  const ax=b.prevX??b.x,az=b.prevZ??b.z,ay=b.prevY??b.y;
+  for(const t of trailMarks){
+   if(t.born<elapsed-TRAIL_LIFE||elapsed-t.born<.42)continue;
+   const ta=t.mesh.rotation.y,tx=Math.sin(ta)*.9,tz=Math.cos(ta)*.9;
+   const sx=t.mesh.position.x-tx,sz=t.mesh.position.z-tz,ex=t.mesh.position.x+tx,ez=t.mesh.position.z+tz;
+   // Sweep the bike along its entire frame movement. Check vertical separation
+   // at the closest point, so ramp climbs/descents cannot skip a trail hit.
+   let hit=false;
+   for(let sample=0;sample<=12;sample++){
+    const q=sample/12,px=ax+(b.x-ax)*q,pz=az+(b.z-az)*q;
+    const py=ay+(b.y-ay)*q;
+    if(Math.abs((t.height||0)-py)>.9)continue;
+    if(segmentDistance(px,pz,sx,sz,ex,ez)<.88){hit=true;break}
+   }
+   if(hit){
+    b.alive=false;scene.remove(b.group);
+    if(b.ai&&t.owner===bikes[0]){kos++;score+=1000}
+    break;
+   }
+  }
+  if(!b.alive)continue;
+  for(const other of bikes){
+   if(other===b||!other.alive)continue;
+   const d=segmentDistance(other.x,other.z,ax,az,b.x,b.z);
+   if(d<1.05){
+    if(b.ai){b.alive=false;scene.remove(b.group);if(other===bikes[0]){kos++;score+=1000}}
+    else if(other.ai){other.alive=false;scene.remove(other.group);kos++;score+=1000}
+   }
+  }
+ }
+}
 function drawRadar(){const c=radarCtx,w=radar.width,h=radar.height,cx=w/2,cy=h/2,scale=142/(LIMIT*2);c.clearRect(0,0,w,h);c.fillStyle='rgba(3,12,25,.86)';c.fillRect(0,0,w,h);c.strokeStyle='rgba(70,220,255,.32)';c.lineWidth=1;c.strokeRect(4,4,w-8,h-8);for(const z of platformLanes){c.fillStyle='rgba(50,230,255,.22)';c.fillRect(cx-128*scale,cy+(z-6.5)*scale,256*scale,13*scale)}for(const x of verticalPlatformLanes){c.fillStyle='rgba(50,230,255,.22)';c.fillRect(cx+(x-6.5)*scale,cy-128*scale,13*scale,256*scale)}for(const t of trailMarks){if(elapsed-t.born>TRAIL_LIFE)continue;c.fillStyle=t.owner===bikes[0]?'rgba(25,234,255,.5)':'rgba(255,80,150,.45)';c.fillRect(cx+t.mesh.position.x*scale-1,cy+t.mesh.position.z*scale-1,2,2)}for(const b of bikes){if(!b.alive)continue;c.fillStyle='#'+b.color.toString(16).padStart(6,'0');c.beginPath();c.arc(cx+b.x*scale,cy+b.z*scale,b===bikes[0]?4:3,0,Math.PI*2);c.fill()}c.strokeStyle='rgba(255,255,255,.25)';c.beginPath();c.arc(cx,cy,71,0,Math.PI*2);c.stroke()}
 drawRadar();
 function frame(t){requestAnimationFrame(frame);if(!running||paused){renderer.render(scene,camera);return}const dt=last?Math.min((t-last)/1000,.04):.016;last=t;elapsed+=dt;updateCamera(dt);for(const b of bikes)move(b,dt);collide();for(let i=trailMarks.length-1;i>=0;i--){const tr=trailMarks[i];const age=elapsed-tr.born;if(age>TRAIL_LIFE){scene.remove(tr.mesh);tr.mesh.geometry.dispose();tr.mesh.material.dispose();trailMarks.splice(i,1)}else tr.mesh.material.opacity=Math.max(.05,1-age/TRAIL_LIFE)}
