@@ -77,10 +77,24 @@ function addTrail(b){const geo=new THREE.BoxGeometry(.12,1.05,1.8);const m=new T
 function reset(){for(const b of bikes){scene.remove(b.group);b.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}bikes.length=0;for(const t of trailMarks)scene.remove(t.mesh);trailMarks.length=0;bikes.push(makeBike(0x19eaff,-60,-60,Math.PI/2));bikes.push(makeBike(0xff3b91,60,-60,0,true));bikes.push(makeBike(0xffc23a,60,60,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-60,60,Math.PI,true));elapsed=0;score=0;last=0;running=true;paused=false;updateCamera();overlay.style.display='none';statusEl.textContent=' • LIVE';}
 function steer(b,dir,dt){b.angle+=dir*2.15*dt*(.7+Math.min(b.speed/30,.5));}
 function move(b,dt){if(!b.alive)return;let turn=0;if(!b.ai){turn=(keys.left?1:0)+(keys.right?-1:0);if(turn)steer(b,turn,dt);b.speed=THREE.MathUtils.damp(b.speed,35,2.4,dt)}else{b.think-=dt;if(b.think<=0){b.think=.18+Math.random()*.35;let best=0,bestScore=-1e9;for(const d of [-1,0,1]){const a=b.angle+d*.9;let x=b.x,z=b.z;let danger=0;for(let k=1;k<=9;k++){x+=Math.sin(a)*2.8;z+=Math.cos(a)*2.8;if(Math.abs(x)>LIMIT-3||Math.abs(z)>LIMIT-3)danger+=100;for(const t of trailMarks)if(t.born>elapsed-TRAIL_LIFE&&Math.hypot(t.mesh.position.x-x,t.mesh.position.z-z)<1.25)danger+=20}const s=-danger+Math.random()*3; if(s>bestScore){bestScore=s;best=d}}b.turn=best}steer(b,b.turn,dt);b.speed=THREE.MathUtils.damp(b.speed,32,2,dt)}
-b.prevX=b.x;b.prevZ=b.z;const dx=Math.sin(b.angle)*b.speed*dt,dz=Math.cos(b.angle)*b.speed*dt;b.x+=dx;b.z+=dz;
-// Elastic wall bounce: clamp inside and reflect heading/velocity rather than killing the rider.
-if(b.x>LIMIT){b.x=LIMIT;b.angle=-b.angle;b.angle=wrap(b.angle);b.speed*=.82}else if(b.x< -LIMIT){b.x=-LIMIT;b.angle=-b.angle;b.angle=wrap(b.angle);b.speed*=.82}
-if(b.z>LIMIT){b.z=LIMIT;b.angle=Math.PI-b.angle;b.angle=wrap(b.angle);b.speed*=.82}else if(b.z< -LIMIT){b.z=-LIMIT;b.angle=Math.PI-b.angle;b.angle=wrap(b.angle);b.speed*=.82}
+b.prevX=b.x;b.prevZ=b.z;
+// Continuous wall collision: reach the impact point, reflect, then use the
+// remaining frame time to travel away from the wall instead of snapping.
+let remaining=dt;
+for(let bounce=0;bounce<2&&remaining>1e-5;bounce++){
+ const vx=Math.sin(b.angle)*b.speed,vz=Math.cos(b.angle)*b.speed;
+ let hitTime=remaining,hitAxis='';
+ if(vx>0&&b.x+vx*remaining>LIMIT){hitTime=(LIMIT-b.x)/vx;hitAxis='x'}
+ else if(vx<0&&b.x+vx*remaining< -LIMIT){hitTime=(-LIMIT-b.x)/vx;hitAxis='x'}
+ if(vz>0&&b.z+vz*remaining>LIMIT){const t=(LIMIT-b.z)/vz;if(t<hitTime){hitTime=t;hitAxis='z'}}
+ else if(vz<0&&b.z+vz*remaining< -LIMIT){const t=(-LIMIT-b.z)/vz;if(t<hitTime){hitTime=t;hitAxis='z'}}
+ if(!hitAxis){b.x+=vx*remaining;b.z+=vz*remaining;remaining=0;break}
+ const travel=Math.max(0,hitTime);
+ b.x+=vx*travel;b.z+=vz*travel;remaining-=travel;
+ if(hitAxis==='x')b.angle=-b.angle;else b.angle=Math.PI-b.angle;
+ b.angle=wrap(b.angle);b.speed*=.88;
+ if(hitAxis==='x')b.x=Math.sign(b.x)*(LIMIT-.015);else b.z=Math.sign(b.z)*(LIMIT-.015);
+}
 b.group.position.set(b.x,0,b.z);b.group.rotation.y=b.angle;b.trailTimer-=dt;if(b.trailTimer<=0){addTrail(b);b.trailTimer=.04}}
 function wrap(a){while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;return a}
 function segmentDistance(px,pz,ax,az,bx,bz){const vx=bx-ax,vz=bz-az,len=vx*vx+vz*vz;if(len<1e-8)return Math.hypot(px-ax,pz-az);const t=THREE.MathUtils.clamp(((px-ax)*vx+(pz-az)*vz)/len,0,1);return Math.hypot(px-(ax+t*vx),pz-(az+t*vz))}
