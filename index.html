@@ -30,41 +30,41 @@ const glowMat=new THREE.MeshStandardMaterial({color,emissive:color,emissiveInten
 const shell=new THREE.MeshStandardMaterial({color:0x172334,metalness:.88,roughness:.2});
 const dark=new THREE.MeshStandardMaterial({color:0x050a12,metalness:.65,roughness:.28});
 function part(geometry,material,px,py,pz,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geometry,material);o.position.set(px,py,pz);o.rotation.set(rx,ry,rz);group.add(o);return o}
-// Smooth, sculpted lightcycle body: rounded monocoque shell and tapered nose.
-const hull=part(new THREE.SphereGeometry(1,24,16),shell,0,.59,-.05);
-hull.scale.set(.48,.23,1.34);
-const cockpit=part(new THREE.SphereGeometry(1,24,16),dark,0,.77,-.12);
-cockpit.scale.set(.34,.105,.78);
-const nose=part(new THREE.SphereGeometry(1,24,16),shell,0,.58,1.02);
-nose.scale.set(.39,.19,.83);
-const tail=part(new THREE.SphereGeometry(1,20,14),shell,0,.56,-1.12);
-tail.scale.set(.39,.18,.48);
+// Compact motorcycle-like lightcycle: exposed end wheels, narrow spine and a short nose.
+const hull=part(new THREE.SphereGeometry(1,24,16),shell,0,.64,-.02);
+hull.scale.set(.25,.16,.69);
+const cockpit=part(new THREE.SphereGeometry(1,24,16),dark,0,.79,-.02);
+cockpit.scale.set(.19,.075,.38);
+const nose=part(new THREE.SphereGeometry(1,20,14),shell,0,.61,.57);
+nose.scale.set(.22,.13,.43);
+const tail=part(new THREE.SphereGeometry(1,20,14),shell,0,.59,-.59);
+tail.scale.set(.22,.12,.29);
 for(const side of [-1,1]){
-const fairing=part(new THREE.SphereGeometry(1,20,14),shell,side*.39,.47,-.02);
-fairing.scale.set(.13,.16,.91);
+const fairing=part(new THREE.SphereGeometry(1,16,12),shell,side*.23,.52,-.02);
+fairing.scale.set(.055,.10,.48);
 }
-// Large enclosed luminous wheel discs and bright outer rings.
-for(const wz of [-1.02,1.02]){
-const tire=part(new THREE.TorusGeometry(.49,.145,10,24),dark,0,.52,wz,0,Math.PI/2);
-const rim=part(new THREE.TorusGeometry(.39,.055,8,24),glowMat,0,.52,wz,0,Math.PI/2);
-const hub=part(new THREE.CylinderGeometry(.19,.19,.16,16),shell,0,.52,wz,0,0,Math.PI/2);
-part(new THREE.CylinderGeometry(.095,.095,.18,12),glowMat,0,.52,wz,0,0,Math.PI/2);
+// Two clearly exposed, large disc wheels give it a recognizable bike silhouette.
+for(const wz of [-.91,.91]){
+const tire=part(new THREE.TorusGeometry(.57,.105,10,28),dark,0,.59,wz,0,Math.PI/2);
+const rim=part(new THREE.TorusGeometry(.47,.045,8,28),glowMat,0,.59,wz,0,Math.PI/2);
+const hub=part(new THREE.CylinderGeometry(.16,.16,.13,16),shell,0,.59,wz,0,0,Math.PI/2);
+part(new THREE.CylinderGeometry(.075,.075,.15,12),glowMat,0,.59,wz,0,0,Math.PI/2);
 }
 // Slim curved neon piping follows the rounded body instead of square rails.
 for(const side of [-1,1]){
 const curve=new THREE.CatmullRomCurve3([
-new THREE.Vector3(side*.49,.53,-1.12),
-new THREE.Vector3(side*.53,.56,-.62),
-new THREE.Vector3(side*.54,.57,.15),
-new THREE.Vector3(side*.47,.58,.88),
-new THREE.Vector3(side*.32,.57,1.48)
+new THREE.Vector3(side*.29,.59,-.72),
+new THREE.Vector3(side*.31,.61,-.38),
+new THREE.Vector3(side*.31,.62,.08),
+new THREE.Vector3(side*.27,.62,.48),
+new THREE.Vector3(side*.20,.60,.96)
 ]);
-part(new THREE.TubeGeometry(curve,20,.035,8,false),glowMat,0,0,0);
+part(new THREE.TubeGeometry(curve,20,.024,8,false),glowMat,0,0,0);
 }
-const frontGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.65,1.76);
-frontGlow.scale.set(.22,.045,.045);
-const rearGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.63,-1.58);
-rearGlow.scale.set(.19,.04,.04);
+const frontGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.67,1.00);
+frontGlow.scale.set(.13,.035,.035);
+const rearGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.65,-.91);
+rearGlow.scale.set(.12,.03,.03);
 const glow=new THREE.PointLight(color,2.8,9);glow.position.set(0,1,0);group.add(glow);
 group.position.set(x,0,z);group.rotation.y=angle;scene.add(group);
 
