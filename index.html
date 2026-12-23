@@ -272,9 +272,48 @@ function collide(){
 }
 function drawRadar(){const c=radarCtx,w=radar.width,h=radar.height,cx=w/2,cy=h/2,scale=142/(LIMIT*2);c.clearRect(0,0,w,h);c.fillStyle='rgba(3,12,25,.86)';c.fillRect(0,0,w,h);c.strokeStyle='rgba(70,220,255,.32)';c.lineWidth=1;c.strokeRect(4,4,w-8,h-8);for(const z of platformLanes){c.fillStyle='rgba(50,230,255,.22)';c.fillRect(cx-128*scale,cy+(z-6.5)*scale,256*scale,13*scale)}for(const x of verticalPlatformLanes){c.fillStyle='rgba(50,230,255,.22)';c.fillRect(cx+(x-6.5)*scale,cy-128*scale,13*scale,256*scale)}for(const t of trailMarks){if(elapsed-t.born>TRAIL_LIFE)continue;c.fillStyle=t.owner===bikes[0]?'rgba(25,234,255,.5)':'rgba(255,80,150,.45)';c.fillRect(cx+t.mesh.position.x*scale-1,cy+t.mesh.position.z*scale-1,2,2)}for(const b of bikes){if(!b.alive)continue;c.fillStyle='#'+b.color.toString(16).padStart(6,'0');c.beginPath();c.arc(cx+b.x*scale,cy+b.z*scale,b===bikes[0]?4:3,0,Math.PI*2);c.fill()}c.strokeStyle='rgba(255,255,255,.25)';c.beginPath();c.arc(cx,cy,71,0,Math.PI*2);c.stroke()}
 drawRadar();
-function frame(t){requestAnimationFrame(frame);if(!running||paused){renderer.render(scene,camera);return}const dt=last?Math.min((t-last)/1000,.04):.016;last=t;elapsed+=dt;updateCamera(dt);for(const b of bikes)move(b,dt);collide();for(let i=trailMarks.length-1;i>=0;i--){const tr=trailMarks[i];const age=elapsed-tr.born;if(age>TRAIL_LIFE){scene.remove(tr.mesh);tr.mesh.geometry.dispose();tr.mesh.material.dispose();trailMarks.splice(i,1)}else tr.mesh.material.opacity=Math.max(.05,1-age/TRAIL_LIFE)}
-const player=bikes[0];if(player.alive)score+=dt*100;scoreEl.textContent=String(Math.floor(score)).padStart(5,'0');kosEl.textContent=String(kos);speedEl.textContent=Math.round(player.speed);rivalsEl.textContent=bikes.filter(b=>b.ai&&b.alive).length;if(Math.floor(score)>bestScore){bestScore=Math.floor(score);bestEl.textContent=String(bestScore).padStart(5,'0');try{localStorage.setItem('neonCircuitBest',String(bestScore))}catch(e){}}drawRadar();
-const alive=bikes.filter(b=>b.alive);if(!player.alive||alive.length<=1){running=false;statusEl.textContent=' • FINISHED';overlay.style.display='grid';document.querySelector('#card h1').textContent=player.alive?'VICTORY':'RIDE OVER';resultEl.textContent='Score '+Math.floor(score)+' · '+kos+' KOs · '+bikes.filter(b=>b.ai&&!b.alive).length+' rivals defeated';startBtn.textContent='RACE AGAIN'}renderer.render(scene,camera)}
+const PHYSICS_STEP=1/120;
+let physicsAccumulator=0;
+function frame(t){
+ requestAnimationFrame(frame);
+ if(!running||paused){last=t;physicsAccumulator=0;renderer.render(scene,camera);return}
+ const frameDt=last?Math.min((t-last)/1000,.05):PHYSICS_STEP;
+ last=t;
+ physicsAccumulator=Math.min(physicsAccumulator+frameDt,.1);
+ let steps=0;
+ while(physicsAccumulator>=PHYSICS_STEP&&steps<12&&running){
+  elapsed+=PHYSICS_STEP;
+  for(const b of bikes)move(b,PHYSICS_STEP);
+  collide();
+  const player=bikes[0];
+  if(player.alive)score+=PHYSICS_STEP*100;
+  physicsAccumulator-=PHYSICS_STEP;
+  steps++;
+  const aliveNow=bikes.filter(b=>b.alive);
+  if(!player.alive||aliveNow.length<=1){
+   running=false;
+   statusEl.textContent=' • FINISHED';
+   overlay.style.display='grid';
+   document.querySelector('#card h1').textContent=player.alive?'VICTORY':'RIDE OVER';
+   resultEl.textContent='Score '+Math.floor(score)+' · '+kos+' KOs · '+bikes.filter(b=>b.ai&&!b.alive).length+' rivals defeated';
+   startBtn.textContent='RACE AGAIN';
+  }
+ }
+ updateCamera(frameDt);
+ for(let i=trailMarks.length-1;i>=0;i--){
+  const tr=trailMarks[i],age=elapsed-tr.born;
+  if(age>TRAIL_LIFE){scene.remove(tr.mesh);tr.mesh.geometry.dispose();tr.mesh.material.dispose();trailMarks.splice(i,1)}
+  else tr.mesh.material.opacity=Math.max(.05,1-age/TRAIL_LIFE);
+ }
+ const player=bikes[0];
+ scoreEl.textContent=String(Math.floor(score)).padStart(5,'0');
+ kosEl.textContent=String(kos);
+ speedEl.textContent=Math.round(player.speed);
+ rivalsEl.textContent=bikes.filter(b=>b.ai&&b.alive).length;
+ if(Math.floor(score)>bestScore){bestScore=Math.floor(score);bestEl.textContent=String(bestScore).padStart(5,'0');try{localStorage.setItem('neonCircuitBest',String(bestScore))}catch(e){}}
+ drawRadar();
+ renderer.render(scene,camera);
+}
 requestAnimationFrame(frame);
 function setKey(k,on){keys[k]=on;document.querySelectorAll('[data-key="'+k+'"]').forEach(x=>x.classList.toggle('active',on))}
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(running&&!paused&&(e.key==='ArrowLeft'||e.key.toLowerCase()==='a'))setKey('left',true);if(running&&!paused&&(e.key==='ArrowRight'||e.key.toLowerCase()==='d'))setKey('right',true);if(e.key===' '&&running&&!e.repeat)togglePause()});
