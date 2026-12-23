@@ -43,7 +43,7 @@ for(const z of platformLanes){
 function platformHeightAt(x,z){
  let h=0;
  for(const laneZ of platformLanes){
-  if(Math.abs(z-laneZ)>6.15||Math.abs(x)>32)return h;
+  if(Math.abs(z-laneZ)>6.15||Math.abs(x)>32)continue;
   const ax=Math.abs(x);const candidate=ax<=22?PLATFORM_HEIGHT:PLATFORM_HEIGHT*(1-(ax-22)/10);
   h=Math.max(h,candidate);
  }
