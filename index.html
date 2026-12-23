@@ -27,7 +27,7 @@ for(let i=0;i<4;i++){const a=i*Math.PI/2;const p=new THREE.PointLight(i%2?0xff39
 const bodySupportMat=new THREE.MeshStandardMaterial({color:0x0b1724,metalness:.8,roughness:.35});
 // Elevated Deadline-style skyways. The ramps are physically sloped and the
 // bikes follow their height; riding off a side drops you back to the arena.
-const platformLanes=[-90,90], PLATFORM_HEIGHT=3.2;
+const platformLanes=[-90,-45,45,90], PLATFORM_HEIGHT=3.2;
 const deckMat=new THREE.MeshStandardMaterial({color:0x152638,metalness:.82,roughness:.28,emissive:0x06283d,emissiveIntensity:.8});
 const rampMat=new THREE.MeshStandardMaterial({color:0x1b3044,metalness:.72,roughness:.34,emissive:0x08283a,emissiveIntensity:.65});
 const railMat=new THREE.MeshBasicMaterial({color:0x35eaff});
@@ -42,7 +42,7 @@ for(const z of platformLanes){
 }
 // Three matching north-south skyways connect the existing east-west lanes,
 // creating a continuous elevated grid instead of isolated narrow bridges.
-const verticalPlatformLanes=[-90,0,90];
+const verticalPlatformLanes=[-90,-45,0,45,90];
 for(const x of verticalPlatformLanes){
  const deck=new THREE.Mesh(new THREE.BoxGeometry(13,.6,176),deckMat);
  deck.position.set(x,PLATFORM_HEIGHT-.3,0);scene.add(deck);
