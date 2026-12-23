@@ -19,7 +19,7 @@ const floor=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshStanda
 const grid=new THREE.GridHelper(120,60,0x176078,0x102b42);grid.position.y=.01;scene.add(grid);
 const LIMIT=57, TRAIL_LIFE=8.5, bikes=[],trailMarks=[],keys={};let running=false,paused=false,elapsed=0,last=0,score=0;
 const wallMat=new THREE.MeshStandardMaterial({color:0x0c2334,emissive:0x07384b,emissiveIntensity:1.4});
-const wall=new THREE.Mesh(new THREE.BoxGeometry(116,2,116),new THREE.EdgesGeometry(new THREE.BoxGeometry(116,2,116)));wall.position.y=1;wall.material=new THREE.LineBasicMaterial({color:0x20bde9});scene.add(wall);
+const wallGeometry=new THREE.EdgesGeometry(new THREE.BoxGeometry(116,2,116));const wall=new THREE.LineSegments(wallGeometry,new THREE.LineBasicMaterial({color:0x20bde9,transparent:true,opacity:.9}));wall.position.y=1;scene.add(wall);
 for(let i=0;i<4;i++){const a=i*Math.PI/2;const p=new THREE.PointLight(i%2?0xff398b:0x28dfff,20,28);p.position.set(Math.cos(a)*54,4,Math.sin(a)*54);scene.add(p)}
 function makeBike(color,x,z,angle,ai=false){const group=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color,metalness:.7,roughness:.25,emissive:color,emissiveIntensity:.65});const dark=new THREE.MeshStandardMaterial({color:0x101725,metalness:.5,roughness:.35});function box(w,h,d,y,m,px=0,pz=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(px,y,pz);group.add(o);return o}
 box(.85,.34,1.65,.55,mat);box(.68,.3,.7,.79,dark,0,-.12);box(.58,.24,.62,.53,mat,0,.76);box(.6,.22,.5,.65,mat,0,-.9);
