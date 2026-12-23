@@ -31,43 +31,44 @@ const shell=new THREE.MeshStandardMaterial({color:0x172334,metalness:.88,roughne
 const dark=new THREE.MeshStandardMaterial({color:0x050a12,metalness:.65,roughness:.28});
 function part(geometry,material,px,py,pz,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geometry,material);o.position.set(px,py,pz);o.rotation.set(rx,ry,rz);group.add(o);return o}
 // Balanced Deadline lightcycle silhouette: integrated body with compact luminous wheel pods.
-const hull=part(new THREE.SphereGeometry(1,24,16),shell,0,.64,-.02);
-hull.scale.set(.34,.19,.91);
-const upperSpine=part(new THREE.SphereGeometry(1,20,14),shell,0,.77,-.08);
-upperSpine.scale.set(.25,.105,.61);
-const cockpit=part(new THREE.SphereGeometry(1,20,14),dark,0,.865,-.08);
-cockpit.scale.set(.205,.045,.40);
-const nose=part(new THREE.SphereGeometry(1,20,14),shell,0,.62,.73);
-nose.scale.set(.29,.15,.53);
-const tail=part(new THREE.SphereGeometry(1,20,14),shell,0,.60,-.79);
-tail.scale.set(.29,.145,.39);
+const hull=part(new THREE.SphereGeometry(1,24,16),shell,0,.91,-.02);
+hull.scale.set(.32,.20,.83);
+const upperSpine=part(new THREE.SphereGeometry(1,20,14),shell,0,1.08,-.08);
+upperSpine.scale.set(.24,.12,.57);
+const cockpit=part(new THREE.SphereGeometry(1,20,14),dark,0,1.18,-.08);
+cockpit.scale.set(.19,.05,.37);
+const nose=part(new THREE.SphereGeometry(1,20,14),shell,0,.88,.69);
+nose.scale.set(.27,.16,.49);
+const tail=part(new THREE.SphereGeometry(1,20,14),shell,0,.86,-.73);
+tail.scale.set(.27,.15,.37);
+
 for(const side of [-1,1]){
- const fairing=part(new THREE.SphereGeometry(1,20,14),shell,side*.30,.57,-.02);
- fairing.scale.set(.12,.15,.67);
- const wheelPod=part(new THREE.SphereGeometry(1,20,14),shell,side*.27,.54,0);
- wheelPod.scale.set(.13,.29,.43);
+ const fairing=part(new THREE.SphereGeometry(1,20,14),shell,side*.28,.82,-.02);
+ fairing.scale.set(.105,.14,.62);
+ const wheelPod=part(new THREE.SphereGeometry(1,20,14),shell,side*.25,.78,0);
+ wheelPod.scale.set(.11,.22,.36);
 }
 // Smaller integrated wheel discs: visibly wheels, not two oversized standalone tires.
 for(const wz of [-.91,.91]){
- part(new THREE.TorusGeometry(.39,.095,10,28),dark,0,.57,wz,0,Math.PI/2);
- part(new THREE.TorusGeometry(.325,.038,8,28),glowMat,0,.57,wz,0,Math.PI/2);
- part(new THREE.CylinderGeometry(.145,.145,.13,16),shell,0,.57,wz,0,0,Math.PI/2);
- part(new THREE.CylinderGeometry(.065,.065,.15,12),glowMat,0,.57,wz,0,0,Math.PI/2);
+ part(new THREE.TorusGeometry(.36,.075,10,28),dark,0,.49,wz,0,Math.PI/2);
+ part(new THREE.TorusGeometry(.295,.032,8,28),glowMat,0,.49,wz,0,Math.PI/2);
+ part(new THREE.CylinderGeometry(.13,.13,.12,16),shell,0,.49,wz,0,0,Math.PI/2);
+ part(new THREE.CylinderGeometry(.06,.06,.14,12),glowMat,0,.49,wz,0,0,Math.PI/2);
 }
 // Slim curved neon piping follows the rounded body instead of square rails.
 for(const side of [-1,1]){
 const curve=new THREE.CatmullRomCurve3([
-new THREE.Vector3(side*.36,.59,-.88),
-new THREE.Vector3(side*.39,.62,-.47),
-new THREE.Vector3(side*.41,.63,.08),
-new THREE.Vector3(side*.37,.62,.56),
-new THREE.Vector3(side*.27,.60,1.18)
+new THREE.Vector3(side*.34,.87,-.86),
+new THREE.Vector3(side*.37,.91,-.43),
+new THREE.Vector3(side*.38,.93,.08),
+new THREE.Vector3(side*.34,.91,.52),
+new THREE.Vector3(side*.25,.88,1.08)
 ]);
 part(new THREE.TubeGeometry(curve,20,.03,8,false),glowMat,0,0,0);
 }
-const frontGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.67,1.24);
+const frontGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.94,1.17);
 frontGlow.scale.set(.17,.04,.04);
-const rearGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.64,-1.17);
+const rearGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.90,-1.10);
 rearGlow.scale.set(.15,.035,.035);
 const glow=new THREE.PointLight(color,2.8,9);glow.position.set(0,1,0);group.add(glow);
 group.position.set(x,0,z);group.rotation.y=angle;scene.add(group);
