@@ -19,6 +19,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate game JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path('index.html').read_text()
+          scripts = re.findall(r'<script>([\\s\\S]*?)</script>', html)
+          if not scripts:
+              raise SystemExit('No inline game script found')
+          Path('/tmp/neon-circuit.js').write_text(scripts[-1])
+          PY
+          node --check /tmp/neon-circuit.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
