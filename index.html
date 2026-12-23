@@ -64,10 +64,13 @@ for(const wz of [-.91,.94]){
 }
  // Wide, blade-like side panels create the Shotaro's long continuous lower silhouette.
 function sidePanel(side,points){
- const verts=[],idx=[];
- for(const [z,y] of points)verts.push(side*.335,y,z);
- for(let i=1;i<points.length-1;i++)idx.push(0,i,i+1);
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();
+ const shape=new THREE.Shape();
+ points.forEach(([z,y],i)=>i?shape.lineTo(z,y):shape.moveTo(z,y));
+ shape.closePath();
+ const g=new THREE.ShapeGeometry(shape);
+ const pos=g.attributes.position;
+ for(let i=0;i<pos.count;i++){const z=pos.getX(i),y=pos.getY(i);pos.setXYZ(i,side*.335,y,z)}
+ pos.needsUpdate=true;g.computeVertexNormals();
  const mat=new THREE.MeshStandardMaterial({color:0x101c2a,metalness:.82,roughness:.24,side:THREE.DoubleSide});
  group.add(new THREE.Mesh(g,mat));
  const edgePts=points.map(([z,y])=>new THREE.Vector3(side*.36,y,z));
