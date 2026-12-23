@@ -81,22 +81,27 @@ function platformSurfaceAt(x,z){
  }
  return h;
 }
-function enteredPlatformRamp(b){
- // Detect the bike crossing the actual outer edge of a ramp using the
- // complete frame segment, not just its final position. The lane tolerance
- // matches the full 13-unit ramp width, including its usable edges.
+function platformRampEntry(b){
+ // Ramps are one-way: enter only from the low, outer end and travel inward.
+ // Any approach from the deck side or either side edge is a solid barrier.
  const px=b.prevX??b.x,pz=b.prevZ??b.z;
+ const inside=(x,z,a)=>Math.abs(x)>=88&&Math.abs(x)<=128&&Math.abs(z-a)<=6.45;
  for(const laneZ of platformLanes){
-  if(Math.abs(b.z-laneZ)>6.45 && Math.abs(pz-laneZ)>6.45)continue;
-  if(px>128 && b.x<=128 && b.x<px)return true;
-  if(px< -128 && b.x>=-128 && b.x>px)return true;
+  if(inside(b.x,b.z,laneZ)&&!inside(px,pz,laneZ)){
+   const side=Math.sign(b.x)||Math.sign(px);
+   if(side&&side*px>128&&side*b.x<=128&&side*b.x<side*px)return 1;
+   return -1;
+  }
  }
+ const insideV=(x,z,a)=>Math.abs(z)>=88&&Math.abs(z)<=128&&Math.abs(x-a)<=6.45;
  for(const laneX of verticalPlatformLanes){
-  if(Math.abs(b.x-laneX)>6.45 && Math.abs(px-laneX)>6.45)continue;
-  if(pz>128 && b.z<=128 && b.z<pz)return true;
-  if(pz< -128 && b.z>=-128 && b.z>pz)return true;
+  if(insideV(b.x,b.z,laneX)&&!insideV(px,pz,laneX)){
+   const side=Math.sign(b.z)||Math.sign(pz);
+   if(side&&side*pz>128&&side*b.z<=128&&side*b.z<side*pz)return 1;
+   return -1;
+  }
  }
- return false;
+ return 0;
 }
 
 function makeBike(color,x,z,angle,ai=false){
@@ -213,7 +218,16 @@ for(let bounce=0;bounce<2&&remaining>1e-5;bounce++){
  b.angle=wrap(b.angle);b.speed*=.88;
  if(hitAxis==='x')b.x=Math.sign(b.x)*(LIMIT-.015);else b.z=Math.sign(b.z)*(LIMIT-.015);
 }
-if(!b.platformRide && b.y<=0.001 && enteredPlatformRamp(b))b.platformRide=true;
+if(!b.platformRide && b.y<=0.001){
+ const rampEntry=platformRampEntry(b);
+ if(rampEntry===1)b.platformRide=true;
+ else if(rampEntry===-1){
+  // Reject a rear/side approach without allowing the bike to pass through
+  // the ramp mesh. Return to the last clear point and rebound away.
+  b.x=b.prevX??b.x;b.z=b.prevZ??b.z;
+  b.angle=wrap(b.angle+Math.PI);b.speed*=.72;
+ }
+}
 const targetHeight=b.platformRide?platformSurfaceAt(b.x,b.z):0;
 if(targetHeight>0){b.y=targetHeight;b.vy=0}
 else{b.platformRide=false;if(b.y>0){b.vy=(b.vy||0)-18*dt;b.y=Math.max(0,b.y+b.vy*dt);if(b.y===0)b.vy=0}else{b.y=0;b.vy=0}}
