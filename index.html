@@ -10,7 +10,8 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 
-window.addEventListener('error',e=>{const r=document.querySelector('#result');if(r)r.textContent='Game error: '+(e.message||'unknown error')});window.addEventListener('unhandledrejection',e=>{const r=document.querySelector('#result');if(r)r.textContent='Game loading error: '+String(e.reason)});\nconst root=document.querySelector('#game'),scoreEl=document.querySelector('#score'),rivalsEl=document.querySelector('#rivals'),speedEl=document.querySelector('#speed'),statusEl=document.querySelector('#status'),overlay=document.querySelector('#overlay'),startBtn=document.querySelector('#start'),resultEl=document.querySelector('#result');
+window.addEventListener('error',e=>{const r=document.querySelector('#result');if(r)r.textContent='Game error: '+(e.message||'unknown error')});window.addEventListener('unhandledrejection',e=>{const r=document.querySelector('#result');if(r)r.textContent='Game loading error: '+String(e.reason)});
+const root=document.querySelector('#game'),scoreEl=document.querySelector('#score'),rivalsEl=document.querySelector('#rivals'),speedEl=document.querySelector('#speed'),statusEl=document.querySelector('#status'),overlay=document.querySelector('#overlay'),startBtn=document.querySelector('#start'),resultEl=document.querySelector('#result');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x050914);scene.fog=new THREE.Fog(0x050914,105,205);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,300);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;root.appendChild(renderer.domElement);
@@ -56,7 +57,7 @@ group.position.set(x,0,z);group.rotation.y=angle;scene.add(group);
 return {group,x,z,angle,speed:0,ai,alive:true,color,turn:0,trailTimer:0,think:0,vx:0,vz:0};
 }
 bikes.push(makeBike(0x19eaff,-60,-60,Math.PI/2));bikes.push(makeBike(0xff3b91,60,-60,0,true));bikes.push(makeBike(0xffc23a,60,60,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-60,60,Math.PI,true));
-function updateCamera(){const p=bikes[0];if(!p)return;const fx=Math.sin(p.angle),fz=Math.cos(p.angle);camera.position.set(p.x-fx*6.2,1.45,p.z-fz*6.2);camera.lookAt(p.x+fx*13,.65,p.z+fz*13)}
+function updateCamera(){const p=bikes[0];if(!p)return;const fx=Math.sin(p.angle),fz=Math.cos(p.angle);camera.position.set(p.x-fx*8.5,4.8,p.z-fz*8.5);camera.lookAt(p.x+fx*12,.75,p.z+fz*12)}
 updateCamera();
 function addTrail(b){const geo=new THREE.BoxGeometry(.2,2.55,3.05);const m=new THREE.MeshBasicMaterial({color:b.color,transparent:true,opacity:.95});const o=new THREE.Mesh(geo,m);o.position.set(b.x,1.275,b.z);o.rotation.y=b.angle;o.userData.owner=b;scene.add(o);trailMarks.push({mesh:o,born:elapsed});}
 function reset(){for(const b of bikes){scene.remove(b.group);b.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}bikes.length=0;for(const t of trailMarks)scene.remove(t.mesh);trailMarks.length=0;bikes.push(makeBike(0x19eaff,-60,-60,Math.PI/2));bikes.push(makeBike(0xff3b91,60,-60,0,true));bikes.push(makeBike(0xffc23a,60,60,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-60,60,Math.PI,true));elapsed=0;score=0;last=0;running=true;paused=false;updateCamera();overlay.style.display='none';statusEl.textContent=' • LIVE';}
