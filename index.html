@@ -30,46 +30,58 @@ const glowMat=new THREE.MeshStandardMaterial({color,emissive:color,emissiveInten
 const shell=new THREE.MeshStandardMaterial({color:0x172334,metalness:.88,roughness:.2});
 const dark=new THREE.MeshStandardMaterial({color:0x050a12,metalness:.65,roughness:.28});
 function part(geometry,material,px,py,pz,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geometry,material);o.position.set(px,py,pz);o.rotation.set(rx,ry,rz);group.add(o);return o}
-// Balanced Deadline lightcycle silhouette: integrated body with compact luminous wheel pods.
-const hull=part(new THREE.SphereGeometry(1,24,16),shell,0,.91,-.02);
-hull.scale.set(.32,.20,.83);
-const upperSpine=part(new THREE.SphereGeometry(1,20,14),shell,0,1.08,-.08);
-upperSpine.scale.set(.24,.12,.57);
-const cockpit=part(new THREE.SphereGeometry(1,20,14),dark,0,1.18,-.08);
-cockpit.scale.set(.19,.05,.37);
-const nose=part(new THREE.SphereGeometry(1,20,14),shell,0,.88,.69);
-nose.scale.set(.27,.16,.49);
-const tail=part(new THREE.SphereGeometry(1,20,14),shell,0,.86,-.73);
-tail.scale.set(.27,.15,.37);
-
+// Sculpted lightcycle: tapered central monocoque, raised cockpit and two aligned wheels.
+function loft(rings,material,segments=16){
+ const positions=[],indices=[];
+ for(const [z,w,bottom,top] of rings){
+  const cy=(bottom+top)/2,ry=(top-bottom)/2;
+  for(let j=0;j<segments;j++){
+   const a=j/segments*Math.PI*2;
+   positions.push(Math.cos(a)*w,cy+Math.sin(a)*ry,z);
+  }
+ }
+ for(let i=0;i<rings.length-1;i++)for(let j=0;j<segments;j++){
+  const a=i*segments+j,b=i*segments+(j+1)%segments,c=(i+1)*segments+j,d=(i+1)*segments+(j+1)%segments;
+  indices.push(a,b,c,b,d,c);
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();
+ return part(g,material,0,0,0);
+}
+loft([
+ [-1.20,.035,.72,.83],[-1.02,.22,.66,1.02],[-.72,.29,.63,1.13],
+ [-.30,.31,.62,1.16],[.22,.30,.62,1.13],[.62,.25,.65,1.04],
+ [.94,.19,.69,.96],[1.20,.105,.76,.88],[1.34,.025,.81,.83]
+],shell,20);
+ // Raised, narrow cockpit fairing: distinct from the wheel line and not a bulbous lump.
+loft([[-.62,.10,1.00,1.09],[-.38,.17,1.02,1.18],[.12,.18,1.02,1.20],[.48,.12,1.00,1.13],[.68,.025,1.04,1.06]],dark,16);
+ // Wheels are separate front/rear motorcycle wheels, not side-by-side pods.
+for(const wz of [-.88,.91]){
+ part(new THREE.TorusGeometry(.385,.075,12,36),dark,0,.405,wz,0,Math.PI/2);
+ part(new THREE.TorusGeometry(.315,.025,8,32),glowMat,0,.405,wz,0,Math.PI/2);
+ part(new THREE.CylinderGeometry(.125,.125,.16,20),shell,0,.405,wz,0,0,Math.PI/2);
+ part(new THREE.CylinderGeometry(.052,.052,.18,16),glowMat,0,.405,wz,0,0,Math.PI/2);
+}
+ // Twin illuminated chassis rails trace the fairing and visually connect it to the wheels.
 for(const side of [-1,1]){
- const fairing=part(new THREE.SphereGeometry(1,20,14),shell,side*.28,.82,-.02);
- fairing.scale.set(.105,.14,.62);
- const wheelPod=part(new THREE.SphereGeometry(1,20,14),shell,side*.25,.78,0);
- wheelPod.scale.set(.11,.22,.36);
+ const rail=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(side*.29,.73,-1.12),new THREE.Vector3(side*.34,.79,-.70),
+  new THREE.Vector3(side*.34,.82,-.20),new THREE.Vector3(side*.32,.82,.42),
+  new THREE.Vector3(side*.20,.82,.96),new THREE.Vector3(side*.08,.79,1.25)
+ ]);
+ part(new THREE.TubeGeometry(rail,28,.026,8,false),glowMat,0,0,0);
+ // Short fork struts give the front and rear wheels a believable frame connection.
+ const strutMat=shell;
+ function strut(a,b,r=.045){
+  const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),delta=vb.clone().sub(va);
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r,delta.length(),10),strutMat);
+  mesh.position.copy(va.add(vb).multiplyScalar(.5));
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());group.add(mesh);
+ }
+ strut([side*.12,.83,-.55],[side*.08,.42,-.88],.045);
+ strut([side*.12,.84,.56],[side*.08,.42,.91],.045);
 }
-// Smaller integrated wheel discs: visibly wheels, not two oversized standalone tires.
-for(const wz of [-.91,.91]){
- part(new THREE.TorusGeometry(.36,.075,10,28),dark,0,.49,wz,0,Math.PI/2);
- part(new THREE.TorusGeometry(.295,.032,8,28),glowMat,0,.49,wz,0,Math.PI/2);
- part(new THREE.CylinderGeometry(.13,.13,.12,16),shell,0,.49,wz,0,0,Math.PI/2);
- part(new THREE.CylinderGeometry(.06,.06,.14,12),glowMat,0,.49,wz,0,0,Math.PI/2);
-}
-// Slim curved neon piping follows the rounded body instead of square rails.
-for(const side of [-1,1]){
-const curve=new THREE.CatmullRomCurve3([
-new THREE.Vector3(side*.34,.87,-.86),
-new THREE.Vector3(side*.37,.91,-.43),
-new THREE.Vector3(side*.38,.93,.08),
-new THREE.Vector3(side*.34,.91,.52),
-new THREE.Vector3(side*.25,.88,1.08)
-]);
-part(new THREE.TubeGeometry(curve,20,.03,8,false),glowMat,0,0,0);
-}
-const frontGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.94,1.17);
-frontGlow.scale.set(.17,.04,.04);
-const rearGlow=part(new THREE.SphereGeometry(1,16,12),glowMat,0,.90,-1.10);
-rearGlow.scale.set(.15,.035,.035);
+const frontGlow=part(new THREE.BoxGeometry(.24,.045,.035),glowMat,0,.89,1.29);
+const rearGlow=part(new THREE.BoxGeometry(.20,.04,.035),glowMat,0,.85,-1.22);
 const glow=new THREE.PointLight(color,2.8,9);glow.position.set(0,1,0);group.add(glow);
 group.position.set(x,0,z);group.rotation.y=angle;scene.add(group);
 
