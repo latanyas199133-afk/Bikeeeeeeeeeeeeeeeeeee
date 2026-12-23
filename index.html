@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 const root=document.querySelector('#game'),scoreEl=document.querySelector('#score'),rivalsEl=document.querySelector('#rivals'),speedEl=document.querySelector('#speed'),statusEl=document.querySelector('#status'),overlay=document.querySelector('#overlay'),startBtn=document.querySelector('#start'),resultEl=document.querySelector('#result');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x050914);scene.fog=new THREE.Fog(0x050914,105,205);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,300);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,300);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x9bdfff,0x101525,2));const key=new THREE.DirectionalLight(0x8ceeff,2.2);key.position.set(20,35,10);scene.add(key);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(160,160),new THREE.MeshStandardMaterial({color:0x091321,roughness:.9,metalness:.2}));floor.rotation.x=-Math.PI/2;floor.position.y=-.08;scene.add(floor);
@@ -52,12 +52,14 @@ part(new THREE.BoxGeometry(.58,.1,.07),glowMat,0,.72,1.67);
 part(new THREE.BoxGeometry(.48,.1,.07),glowMat,0,.68,-1.62);
 const glow=new THREE.PointLight(color,2.8,9);glow.position.set(0,1,0);group.add(glow);
 group.position.set(x,0,z);group.rotation.y=angle;scene.add(group);
-if(!ai){group.add(camera);camera.position.set(0,1.05,-5.4);camera.rotation.set(0,Math.PI,0)}
+
 return {group,x,z,angle,speed:0,ai,alive:true,color,turn:0,trailTimer:0,think:0,vx:0,vz:0};
 }
 bikes.push(makeBike(0x19eaff,-60,-60,Math.PI/2));bikes.push(makeBike(0xff3b91,60,-60,0,true));bikes.push(makeBike(0xffc23a,60,60,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-60,60,Math.PI,true));
+function updateCamera(){const p=bikes[0];if(!p)return;const fx=Math.sin(p.angle),fz=Math.cos(p.angle);camera.position.set(p.x-fx*6.2,1.45,p.z-fz*6.2);camera.lookAt(p.x+fx*13,.65,p.z+fz*13)}
+updateCamera();
 function addTrail(b){const geo=new THREE.BoxGeometry(.2,2.55,3.05);const m=new THREE.MeshBasicMaterial({color:b.color,transparent:true,opacity:.95});const o=new THREE.Mesh(geo,m);o.position.set(b.x,1.275,b.z);o.rotation.y=b.angle;o.userData.owner=b;scene.add(o);trailMarks.push({mesh:o,born:elapsed});}
-function reset(){for(const b of bikes){scene.remove(b.group);b.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}bikes.length=0;for(const t of trailMarks)scene.remove(t.mesh);trailMarks.length=0;bikes.push(makeBike(0x19eaff,-60,-60,Math.PI/2));bikes.push(makeBike(0xff3b91,60,-60,0,true));bikes.push(makeBike(0xffc23a,60,60,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-60,60,Math.PI,true));elapsed=0;score=0;last=0;running=true;paused=false;overlay.style.display='none';statusEl.textContent=' • LIVE';}
+function reset(){for(const b of bikes){scene.remove(b.group);b.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}bikes.length=0;for(const t of trailMarks)scene.remove(t.mesh);trailMarks.length=0;bikes.push(makeBike(0x19eaff,-60,-60,Math.PI/2));bikes.push(makeBike(0xff3b91,60,-60,0,true));bikes.push(makeBike(0xffc23a,60,60,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-60,60,Math.PI,true));elapsed=0;score=0;last=0;running=true;paused=false;updateCamera();overlay.style.display='none';statusEl.textContent=' • LIVE';}
 function steer(b,dir,dt){b.angle+=dir*2.15*dt*(.7+Math.min(b.speed/30,.5));}
 function move(b,dt){if(!b.alive)return;let turn=0;if(!b.ai){turn=(keys.left?-1:0)+(keys.right?1:0);if(turn)steer(b,turn,dt);const boosting=keys.boost&&b.speed<45;const braking=keys.brake;b.speed=THREE.MathUtils.damp(b.speed,braking?13:boosting?46:35,braking?5:boosting?4:2.4,dt)}else{b.think-=dt;if(b.think<=0){b.think=.18+Math.random()*.35;let best=0,bestScore=-1e9;for(const d of [-1,0,1]){const a=b.angle+d*.9;let x=b.x,z=b.z;let danger=0;for(let k=1;k<=9;k++){x+=Math.sin(a)*2.8;z+=Math.cos(a)*2.8;if(Math.abs(x)>LIMIT-3||Math.abs(z)>LIMIT-3)danger+=100;for(const t of trailMarks)if(t.born>elapsed-TRAIL_LIFE&&Math.hypot(t.mesh.position.x-x,t.mesh.position.z-z)<1.25)danger+=20}const s=-danger+Math.random()*3; if(s>bestScore){bestScore=s;best=d}}b.turn=best}steer(b,b.turn,dt);b.speed=THREE.MathUtils.damp(b.speed,32,2,dt)}
 b.prevX=b.x;b.prevZ=b.z;const dx=Math.sin(b.angle)*b.speed*dt,dz=Math.cos(b.angle)*b.speed*dt;b.x+=dx;b.z+=dz;
@@ -67,9 +69,9 @@ if(b.z>LIMIT){b.z=LIMIT;b.angle=Math.PI-b.angle;b.angle=wrap(b.angle);b.speed*=.
 b.group.position.set(b.x,0,b.z);b.group.rotation.y=b.angle;b.trailTimer-=dt;if(b.trailTimer<=0){addTrail(b);b.trailTimer=.075}}
 function wrap(a){while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;return a}
 function segmentDistance(px,pz,ax,az,bx,bz){const vx=bx-ax,vz=bz-az,len=vx*vx+vz*vz;if(len<1e-8)return Math.hypot(px-ax,pz-az);const t=THREE.MathUtils.clamp(((px-ax)*vx+(pz-az)*vz)/len,0,1);return Math.hypot(px-(ax+t*vx),pz-(az+t*vz))}\nfunction collide(){for(const b of bikes){if(!b.alive)continue;for(const t of trailMarks){if(t.born<elapsed-TRAIL_LIFE||t.mesh.userData.owner===b)continue;const hit=segmentDistance(t.mesh.position.x,t.mesh.position.z,b.prevX??b.x,b.prevZ??b.z,b.x,b.z);if(hit<1.15){b.alive=false;scene.remove(b.group);break}}for(const other of bikes){if(other===b||!other.alive)continue;if(segmentDistance(other.x,other.z,b.prevX??b.x,b.prevZ??b.z,b.x,b.z)<.95){if(b.ai){b.alive=false;scene.remove(b.group)}else if(other.ai){other.alive=false;scene.remove(other.group)}}}}}
-function frame(t){requestAnimationFrame(frame);if(!running||paused){renderer.render(scene,camera);return}const dt=last?Math.min((t-last)/1000,.04):.016;last=t;elapsed+=dt;for(const b of bikes)move(b,dt);collide();for(let i=trailMarks.length-1;i>=0;i--){const tr=trailMarks[i];const age=elapsed-tr.born;if(age>TRAIL_LIFE){scene.remove(tr.mesh);tr.mesh.geometry.dispose();tr.mesh.material.dispose();trailMarks.splice(i,1)}else tr.mesh.material.opacity=Math.max(.05,1-age/TRAIL_LIFE)}
+function frame(t){requestAnimationFrame(frame);updateCamera();if(!running||paused){renderer.render(scene,camera);return}const dt=last?Math.min((t-last)/1000,.04):.016;last=t;elapsed+=dt;for(const b of bikes)move(b,dt);collide();for(let i=trailMarks.length-1;i>=0;i--){const tr=trailMarks[i];const age=elapsed-tr.born;if(age>TRAIL_LIFE){scene.remove(tr.mesh);tr.mesh.geometry.dispose();tr.mesh.material.dispose();trailMarks.splice(i,1)}else tr.mesh.material.opacity=Math.max(.05,1-age/TRAIL_LIFE)}
 const player=bikes[0];if(player.alive)score+=dt*100;scoreEl.textContent=String(Math.floor(score)).padStart(5,'0');speedEl.textContent=Math.round(player.speed);rivalsEl.textContent=bikes.filter(b=>b.ai&&b.alive).length;
-player.group.updateMatrixWorld(true);
+updateCamera();
 const alive=bikes.filter(b=>b.alive);if(!player.alive||alive.length<=1){running=false;statusEl.textContent=' • FINISHED';overlay.style.display='grid';document.querySelector('#card h1').textContent=player.alive?'VICTORY':'RIDE OVER';resultEl.textContent='Score '+Math.floor(score)+' · '+bikes.filter(b=>b.ai&&!b.alive).length+' rivals defeated';startBtn.textContent='RACE AGAIN'}renderer.render(scene,camera)}
 requestAnimationFrame(frame);
 function setKey(k,on){keys[k]=on;document.querySelectorAll('[data-key="'+k+'"]').forEach(x=>x.classList.toggle('active',on))}
@@ -77,7 +79,7 @@ addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown
 addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')setKey('left',false);if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')setKey('right',false);if(e.key==='Shift')setKey('boost',false);if(e.key==='ArrowDown'||e.key.toLowerCase()==='s')setKey('brake',false)});
 addEventListener('blur',()=>Object.keys(keys).forEach(k=>setKey(k,false)));
 document.querySelectorAll('[data-key]').forEach(btn=>{const k=btn.dataset.key;btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);setKey(k,true)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(ev,()=>setKey(k,false))});
-startBtn.onclick=()=>{if(running&&paused){paused=false;overlay.style.display='none';statusEl.textContent=' • LIVE';last=0}else reset()};
+startBtn.addEventListener('click',e=>{e.preventDefault();if(running&&paused){paused=false;overlay.style.display='none';statusEl.textContent=' • LIVE';last=0}else reset()});
 document.querySelector('#pause').onclick=()=>{if(!running)return;paused=!paused;overlay.style.display=paused?'grid':'none';document.querySelector('#card h1').textContent='PAUSED';startBtn.textContent='RESUME';statusEl.textContent=paused?' • PAUSED':' • LIVE';last=0};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
