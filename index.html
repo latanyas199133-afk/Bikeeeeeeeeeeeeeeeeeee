@@ -6,11 +6,11 @@
 </style></head><body><div id="game"></div>
 <div id="hud"><div class="panel">NEON CIRCUIT <span id="status"> • READY</span></div><div class="panel">SCORE <span id="score">00000</span>　RIVALS <span id="rivals">3</span>　SPEED <span id="speed">0</span></div></div><div id="help">WASD / ARROWS to steer · SHIFT boost · SPACE pause</div><button id="pause">Ⅱ</button>
 <div id="controls"><div class="cluster"><button class="ctrl" data-key="left">◀</button><button class="ctrl" data-key="right">▶</button></div><div class="cluster"><button class="ctrl small" data-key="brake">BRAKE</button><button class="ctrl small" data-key="boost">BOOST</button></div></div>
-<div id="overlay"><div id="card"><h1>NEON CIRCUIT</h1><p>Outrun the rivals. Leave a glowing wall behind you. Your trail fades after a few seconds, and arena walls bounce you back into the fight.</p><p id="result">3 rivals · high-speed lightcycle arena</p><button id="start">START RACE</button></div></div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<script type="module">
-import * as THREE from 'three';
-const root=document.querySelector('#game'),scoreEl=document.querySelector('#score'),rivalsEl=document.querySelector('#rivals'),speedEl=document.querySelector('#speed'),statusEl=document.querySelector('#status'),overlay=document.querySelector('#overlay'),startBtn=document.querySelector('#start'),resultEl=document.querySelector('#result');
+<div id="overlay"><div id="card"><h1>NEON CIRCUIT</h1><p>Outrun the rivals. Leave a glowing wall behind you. Your trail fades after a few seconds, and arena walls bounce you back into the fight.</p><p id="result">3 rivals · high-speed lightcycle arena</p><button id="start" type="button">START RACE</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+
+window.addEventListener('error',e=>{const r=document.querySelector('#result');if(r)r.textContent='Game error: '+(e.message||'unknown error')});window.addEventListener('unhandledrejection',e=>{const r=document.querySelector('#result');if(r)r.textContent='Game loading error: '+String(e.reason)});\nconst root=document.querySelector('#game'),scoreEl=document.querySelector('#score'),rivalsEl=document.querySelector('#rivals'),speedEl=document.querySelector('#speed'),statusEl=document.querySelector('#status'),overlay=document.querySelector('#overlay'),startBtn=document.querySelector('#start'),resultEl=document.querySelector('#result');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x050914);scene.fog=new THREE.Fog(0x050914,105,205);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,300);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;root.appendChild(renderer.domElement);
