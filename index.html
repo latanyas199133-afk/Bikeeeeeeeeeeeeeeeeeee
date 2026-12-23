@@ -4,9 +4,9 @@
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050914;color:#eaf7ff;font-family:Arial,sans-serif;touch-action:none}#game{position:fixed;inset:0}canvas{display:block}#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 8px #000;font-weight:800;letter-spacing:1px}.panel{background:#061323c9;border:1px solid #28dfff66;border-radius:12px;padding:9px 12px;backdrop-filter:blur(8px)}#help{position:fixed;top:62px;left:12px;font-size:11px;color:#a9c5d8;pointer-events:none}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:#020713aa;text-align:center}#card{max-width:420px;margin:20px;padding:28px;border:1px solid #25dfff88;border-radius:20px;background:linear-gradient(145deg,#0b1a2cee,#050b18ee);box-shadow:0 0 50px #00cfff22}h1{font-size:clamp(32px,8vw,54px);margin:0 0 8px;letter-spacing:4px;color:#7cf4ff;text-shadow:0 0 24px #00cfff}p{color:#b7cddd;line-height:1.5}button{border:1px solid #59edff;background:linear-gradient(135deg,#0b9cb8,#1454a0);color:white;font-weight:900;letter-spacing:1px;border-radius:12px;padding:13px 22px;font-size:15px}#controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}.cluster{display:flex;gap:10px;pointer-events:auto}.ctrl{width:62px;height:62px;border-radius:50%;background:#0a243bd9;border:1px solid #52eaff99;color:#e8fcff;font-size:22px;touch-action:none;user-select:none}.ctrl.active{background:#0da9c9}.ctrl.small{width:54px;height:54px;font-size:12px}#pause{position:fixed;right:14px;top:62px;width:44px;height:40px;padding:0;border-radius:9px;font-size:18px}#status{font-size:11px;color:#80f6ff}
 @media(min-width:800px){#controls{max-width:760px;margin:auto}.ctrl{width:68px;height:68px}}
 </style></head><body><div id="game"></div>
-<div id="hud"><div class="panel">NEON CIRCUIT <span id="status"> • READY</span></div><div class="panel">SCORE <span id="score">00000</span>　RIVALS <span id="rivals">3</span>　SPEED <span id="speed">0</span></div></div><div id="help">WASD / ARROWS to steer · SPACE pause</div><button id="pause">Ⅱ</button>
+<div id="hud"><div class="panel">NEON CIRCUIT <span id="status"> • READY</span></div><div class="panel">SCORE <span id="score">00000</span>　RIVALS <span id="rivals">3</span>　SPEED <span id="speed">0</span></div></div><div id="help">WASD / ARROWS to steer · SPACE pause · ramps lead to raised platforms</div><button id="pause">Ⅱ</button>
 <div id="controls"><div class="cluster"><button class="ctrl" data-key="left">◀</button><button class="ctrl" data-key="right">▶</button></div></div>
-<div id="overlay"><div id="card"><h1>NEON CIRCUIT</h1><p>Outrun the rivals. Leave a glowing wall behind you. Your trail fades after a few seconds, and arena walls bounce you back into the fight.</p><p id="result">3 rivals · high-speed lightcycle arena</p><button id="start" type="button">START RACE</button></div></div>
+<div id="overlay"><div id="card"><h1>NEON CIRCUIT</h1><p>Outrun the rivals, even your own old trail can take you out. Ride the ramps to reach raised skyways, then drop back into the arena.</p><p id="result">3 rivals · high-speed lightcycle arena</p><button id="start" type="button">START RACE</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 
@@ -24,6 +24,32 @@ const wallGeometry=new THREE.EdgesGeometry(new THREE.BoxGeometry(156,2,156));con
 // Four illuminated pylons and perimeter strips give the arena real scale and depth.
 for(let i=0;i<16;i++){const a=i*Math.PI/8,x=Math.sin(a)*74,z=Math.cos(a)*74;const pylon=new THREE.Mesh(new THREE.BoxGeometry(1.1,9,1.1),new THREE.MeshStandardMaterial({color:0x10283b,metalness:.7,roughness:.3,emissive:0x063c55,emissiveIntensity:1.2}));pylon.position.set(x,4.5,z);scene.add(pylon);const cap=new THREE.Mesh(new THREE.BoxGeometry(2.1,.22,2.1),new THREE.MeshBasicMaterial({color:i%2?0xff3b91:0x19eaff}));cap.position.set(x,9,z);scene.add(cap)}
 for(let i=0;i<4;i++){const a=i*Math.PI/2;const p=new THREE.PointLight(i%2?0xff398b:0x28dfff,20,28);p.position.set(Math.cos(a)*74,4,Math.sin(a)*74);scene.add(p)}
+const bodySupportMat=new THREE.MeshStandardMaterial({color:0x0b1724,metalness:.8,roughness:.35});
+// Elevated Deadline-style skyways. The ramps are physically sloped and the
+// bikes follow their height; riding off a side drops you back to the arena.
+const platformLanes=[-25,25], PLATFORM_HEIGHT=3.2;
+const deckMat=new THREE.MeshStandardMaterial({color:0x152638,metalness:.82,roughness:.28,emissive:0x06283d,emissiveIntensity:.8});
+const rampMat=new THREE.MeshStandardMaterial({color:0x1b3044,metalness:.72,roughness:.34,emissive:0x08283a,emissiveIntensity:.65});
+const railMat=new THREE.MeshBasicMaterial({color:0x35eaff});
+for(const z of platformLanes){
+ const deck=new THREE.Mesh(new THREE.BoxGeometry(44,.6,13),deckMat);deck.position.set(0,PLATFORM_HEIGHT-.3,z);scene.add(deck);
+ for(const side of [-1,1]){
+  const rail=new THREE.Mesh(new THREE.BoxGeometry(44,.12,.12),railMat);rail.position.set(0,PLATFORM_HEIGHT+.1,z+side*6.35);scene.add(rail);
+  const ramp=new THREE.Mesh(new THREE.BoxGeometry(10,.45,13),rampMat);ramp.position.set(side*27,PLATFORM_HEIGHT/2,z);ramp.rotation.z=side===-1?Math.atan(PLATFORM_HEIGHT/10):-Math.atan(PLATFORM_HEIGHT/10);scene.add(ramp);
+  const edge=new THREE.Mesh(new THREE.BoxGeometry(10,.1,.1),railMat);edge.position.set(side*27,PLATFORM_HEIGHT/2+.22,z+side*6.35);edge.rotation.z=ramp.rotation.z;scene.add(edge);
+ }
+ for(let x=-18;x<=18;x+=12){const support=new THREE.Mesh(new THREE.BoxGeometry(.65,PLATFORM_HEIGHT, .65),bodySupportMat);support.position.set(x,PLATFORM_HEIGHT/2,z);scene.add(support)}
+}
+function platformHeightAt(x,z){
+ let h=0;
+ for(const laneZ of platformLanes){
+  if(Math.abs(z-laneZ)>6.15||Math.abs(x)>32)return h;
+  const ax=Math.abs(x);const candidate=ax<=22?PLATFORM_HEIGHT:PLATFORM_HEIGHT*(1-(ax-22)/10);
+  h=Math.max(h,candidate);
+ }
+ return h;
+}
+
 function makeBike(color,x,z,angle,ai=false){
 const group=new THREE.Group();group.scale.setScalar(1.3);
 const glowMat=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.45,metalness:.55,roughness:.2});
@@ -96,7 +122,7 @@ for(const side of [-1,1]){
 }
 const glow=new THREE.PointLight(color,1.8,7);glow.position.set(0,.85,0);group.add(glow);
 group.position.set(x,0,z);group.rotation.y=angle;scene.add(group);
-return {group,x,z,angle,speed:0,ai,alive:true,color,turn:0,trailTimer:0,think:0,vx:0,vz:0};
+return {group,x,z,y:0,vy:0,angle,speed:0,ai,alive:true,color,turn:0,trailTimer:0,think:0,vx:0,vz:0};
 }
 bikes.push(makeBike(0x19eaff,-60,-60,Math.PI/2));bikes.push(makeBike(0xff3b91,60,-60,0,true));bikes.push(makeBike(0xffc23a,60,60,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-60,60,Math.PI,true));
 let cameraReady=false;
@@ -104,8 +130,8 @@ const cameraLook=new THREE.Vector3();
 function updateCamera(dt=0.016){
  const p=bikes[0];if(!p)return;
  const fx=Math.sin(p.angle),fz=Math.cos(p.angle);
- const desiredPosition=new THREE.Vector3(p.x-fx*8.5,4.8,p.z-fz*8.5);
- const desiredLook=new THREE.Vector3(p.x+fx*12,.75,p.z+fz*12);
+ const desiredPosition=new THREE.Vector3(p.x-fx*8.5,p.y+4.8,p.z-fz*8.5);
+ const desiredLook=new THREE.Vector3(p.x+fx*12,p.y+.75,p.z+fz*12);
  if(!cameraReady){camera.position.copy(desiredPosition);cameraLook.copy(desiredLook);cameraReady=true}
  else{
   // Smoothly swing around the bike after a rebound instead of snapping the view.
@@ -116,10 +142,10 @@ function updateCamera(dt=0.016){
  camera.lookAt(cameraLook);
 }
 updateCamera();
-function addTrail(b){const geo=new THREE.BoxGeometry(.12,1.05,1.8);const m=new THREE.MeshBasicMaterial({color:b.color,transparent:true,opacity:.95});const o=new THREE.Mesh(geo,m);o.position.set(b.x,.525,b.z);o.rotation.y=b.angle;o.userData.owner=b;scene.add(o);trailMarks.push({mesh:o,born:elapsed});}
+function addTrail(b){const geo=new THREE.BoxGeometry(.12,1.05,1.8);const m=new THREE.MeshBasicMaterial({color:b.color,transparent:true,opacity:.95});const o=new THREE.Mesh(geo,m);o.position.set(b.x,b.y+.525,b.z);o.rotation.y=b.angle;o.userData.owner=b;scene.add(o);trailMarks.push({mesh:o,born:elapsed,owner:b,height:b.y});}
 function reset(){for(const b of bikes){scene.remove(b.group);b.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}bikes.length=0;for(const t of trailMarks)scene.remove(t.mesh);trailMarks.length=0;bikes.push(makeBike(0x19eaff,-60,-60,Math.PI/2));bikes.push(makeBike(0xff3b91,60,-60,0,true));bikes.push(makeBike(0xffc23a,60,60,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-60,60,Math.PI,true));elapsed=0;score=0;last=0;running=true;paused=false;updateCamera();overlay.style.display='none';statusEl.textContent=' • LIVE';}
 function steer(b,dir,dt){b.angle+=dir*2.15*dt*(.7+Math.min(b.speed/30,.5));}
-function move(b,dt){if(!b.alive)return;let turn=0;if(!b.ai){turn=(keys.left?1:0)+(keys.right?-1:0);if(turn)steer(b,turn,dt);b.speed=THREE.MathUtils.damp(b.speed,35,2.4,dt)}else{b.think-=dt;if(b.think<=0){b.think=.12+Math.random()*.16;let best=0,bestScore=-1e12;for(const d of [-1,0,1]){const a=wrap(b.angle+d*.72);let x=b.x,z=b.z,danger=0,clearance=999;for(let k=1;k<=18;k++){x+=Math.sin(a)*2.15;z+=Math.cos(a)*2.15;const edge=Math.min(LIMIT-Math.abs(x),LIMIT-Math.abs(z));clearance=Math.min(clearance,edge);if(edge<2.8)danger+=(2.8-edge)*95;for(const t of trailMarks){if(t.born<elapsed-TRAIL_LIFE||t.mesh.userData.owner===b)continue;const ta=t.mesh.rotation.y,tx=Math.sin(ta)*.9,tz=Math.cos(ta)*.9;const dist=segmentDistance(x,z,t.mesh.position.x-tx,t.mesh.position.z-tz,t.mesh.position.x+tx,t.mesh.position.z+tz);if(dist<1.25)danger+=(1.25-dist)*115}for(const other of bikes){if(other===b||!other.alive)continue;const ox=other.x+Math.sin(other.angle)*other.speed*.55,oz=other.z+Math.cos(other.angle)*other.speed*.55;const dist=Math.hypot(x-ox,z-oz);if(dist<3.2)danger+=(3.2-dist)*18}}const forward=Math.sin(a)*Math.sin(b.angle)+Math.cos(a)*Math.cos(b.angle);const value=-danger+clearance*.55+forward*2+Math.random()*1.2;if(value>bestScore){bestScore=value;best=d}}b.turn=best}steer(b,b.turn,dt);b.speed=THREE.MathUtils.damp(b.speed,32,2,dt)}
+function move(b,dt){if(!b.alive)return;let turn=0;if(!b.ai){turn=(keys.left?1:0)+(keys.right?-1:0);if(turn)steer(b,turn,dt);b.speed=THREE.MathUtils.damp(b.speed,35,2.4,dt)}else{b.think-=dt;if(b.think<=0){b.think=.12+Math.random()*.16;let best=0,bestScore=-1e12;for(const d of [-1,0,1]){const a=wrap(b.angle+d*.72);let x=b.x,z=b.z,danger=0,clearance=999;for(let k=1;k<=18;k++){x+=Math.sin(a)*2.15;z+=Math.cos(a)*2.15;const edge=Math.min(LIMIT-Math.abs(x),LIMIT-Math.abs(z));clearance=Math.min(clearance,edge);if(edge<2.8)danger+=(2.8-edge)*95;for(const t of trailMarks){if(t.born<elapsed-TRAIL_LIFE||Math.abs((t.height||0)-b.y)>.9)continue;const ta=t.mesh.rotation.y,tx=Math.sin(ta)*.9,tz=Math.cos(ta)*.9;const dist=segmentDistance(x,z,t.mesh.position.x-tx,t.mesh.position.z-tz,t.mesh.position.x+tx,t.mesh.position.z+tz);if(dist<1.25)danger+=(1.25-dist)*115}for(const other of bikes){if(other===b||!other.alive)continue;const ox=other.x+Math.sin(other.angle)*other.speed*.55,oz=other.z+Math.cos(other.angle)*other.speed*.55;const dist=Math.hypot(x-ox,z-oz);if(dist<3.2)danger+=(3.2-dist)*18}}const forward=Math.sin(a)*Math.sin(b.angle)+Math.cos(a)*Math.cos(b.angle);const value=-danger+clearance*.55+forward*2+Math.random()*1.2;if(value>bestScore){bestScore=value;best=d}}b.turn=best}steer(b,b.turn,dt);b.speed=THREE.MathUtils.damp(b.speed,32,2,dt)}
 b.prevX=b.x;b.prevZ=b.z;
 // Continuous wall collision: reach the impact point, reflect, then use the
 // remaining frame time to travel away from the wall instead of snapping.
@@ -138,10 +164,10 @@ for(let bounce=0;bounce<2&&remaining>1e-5;bounce++){
  b.angle=wrap(b.angle);b.speed*=.88;
  if(hitAxis==='x')b.x=Math.sign(b.x)*(LIMIT-.015);else b.z=Math.sign(b.z)*(LIMIT-.015);
 }
-b.group.position.set(b.x,0,b.z);b.group.rotation.y=b.angle;b.trailTimer-=dt;if(b.trailTimer<=0){addTrail(b);b.trailTimer=.04}}
+const targetHeight=platformHeightAt(b.x,b.z);if(targetHeight>0){b.y=targetHeight;b.vy=0}else if(b.y>0){b.vy=(b.vy||0)-18*dt;b.y=Math.max(0,b.y+b.vy*dt);if(b.y===0)b.vy=0}else{b.y=0;b.vy=0}b.group.position.set(b.x,b.y,b.z);b.group.rotation.y=b.angle;b.trailTimer-=dt;if(b.trailTimer<=0){addTrail(b);b.trailTimer=.04}}
 function wrap(a){while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;return a}
 function segmentDistance(px,pz,ax,az,bx,bz){const vx=bx-ax,vz=bz-az,len=vx*vx+vz*vz;if(len<1e-8)return Math.hypot(px-ax,pz-az);const t=THREE.MathUtils.clamp(((px-ax)*vx+(pz-az)*vz)/len,0,1);return Math.hypot(px-(ax+t*vx),pz-(az+t*vz))}
-function collide(){for(const b of bikes){if(!b.alive)continue;const ax=b.prevX??b.x,az=b.prevZ??b.z;for(const t of trailMarks){if(t.born<elapsed-TRAIL_LIFE||t.mesh.userData.owner===b)continue;const ta=t.mesh.rotation.y,tx=Math.sin(ta)*.9,tz=Math.cos(ta)*.9;const hit=segmentDistance(t.mesh.position.x-tx,t.mesh.position.z-tz,ax,az,b.x,b.z);const hit2=segmentDistance(t.mesh.position.x+tx,t.mesh.position.z+tz,ax,az,b.x,b.z);const cross=Math.min(hit,hit2,segmentDistance(t.mesh.position.x,t.mesh.position.z,ax,az,b.x,b.z));if(cross<.88){b.alive=false;scene.remove(b.group);break}}if(!b.alive)continue;for(const other of bikes){if(other===b||!other.alive)continue;const d=segmentDistance(other.x,other.z,ax,az,b.x,b.z);if(d<1.05){if(b.ai){b.alive=false;scene.remove(b.group)}else if(other.ai){other.alive=false;scene.remove(other.group)}}}}}
+function collide(){for(const b of bikes){if(!b.alive)continue;const ax=b.prevX??b.x,az=b.prevZ??b.z;for(const t of trailMarks){if(t.born<elapsed-TRAIL_LIFE||elapsed-t.born<.42||Math.abs((t.height||0)-b.y)>.9)continue;const ta=t.mesh.rotation.y,tx=Math.sin(ta)*.9,tz=Math.cos(ta)*.9;const hit=segmentDistance(t.mesh.position.x-tx,t.mesh.position.z-tz,ax,az,b.x,b.z);const hit2=segmentDistance(t.mesh.position.x+tx,t.mesh.position.z+tz,ax,az,b.x,b.z);const cross=Math.min(hit,hit2,segmentDistance(t.mesh.position.x,t.mesh.position.z,ax,az,b.x,b.z));if(cross<.88){b.alive=false;scene.remove(b.group);break}}if(!b.alive)continue;for(const other of bikes){if(other===b||!other.alive)continue;const d=segmentDistance(other.x,other.z,ax,az,b.x,b.z);if(d<1.05){if(b.ai){b.alive=false;scene.remove(b.group)}else if(other.ai){other.alive=false;scene.remove(other.group)}}}}}
 function frame(t){requestAnimationFrame(frame);if(!running||paused){renderer.render(scene,camera);return}const dt=last?Math.min((t-last)/1000,.04):.016;last=t;elapsed+=dt;updateCamera(dt);for(const b of bikes)move(b,dt);collide();for(let i=trailMarks.length-1;i>=0;i--){const tr=trailMarks[i];const age=elapsed-tr.born;if(age>TRAIL_LIFE){scene.remove(tr.mesh);tr.mesh.geometry.dispose();tr.mesh.material.dispose();trailMarks.splice(i,1)}else tr.mesh.material.opacity=Math.max(.05,1-age/TRAIL_LIFE)}
 const player=bikes[0];if(player.alive)score+=dt*100;scoreEl.textContent=String(Math.floor(score)).padStart(5,'0');speedEl.textContent=Math.round(player.speed);rivalsEl.textContent=bikes.filter(b=>b.ai&&b.alive).length;
 const alive=bikes.filter(b=>b.alive);if(!player.alive||alive.length<=1){running=false;statusEl.textContent=' • FINISHED';overlay.style.display='grid';document.querySelector('#card h1').textContent=player.alive?'VICTORY':'RIDE OVER';resultEl.textContent='Score '+Math.floor(score)+' · '+bikes.filter(b=>b.ai&&!b.alive).length+' rivals defeated';startBtn.textContent='RACE AGAIN'}renderer.render(scene,camera)}
