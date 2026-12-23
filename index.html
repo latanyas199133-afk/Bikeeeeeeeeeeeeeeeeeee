@@ -260,13 +260,18 @@ function collide(){
   if(!b.alive)continue;
   for(const other of bikes){
    if(other===b||!other.alive)continue;
-   const verticalGap=Math.abs((other.y||0)-b.y);
-   if(verticalGap>1.25)continue;
-   const d=segmentDistance(other.x,other.z,ax,az,b.x,b.z);
-   if(d<1.05){
-    if(b.ai){b.alive=false;scene.remove(b.group);if(other===bikes[0]){kos++;score+=1000}}
-    else if(other.ai){other.alive=false;scene.remove(other.group);kos++;score+=1000}
-   }
+   // Compare both bikes' complete movement during this physics step. Testing
+   // only the other bike's final position can miss two bikes crossing paths.
+   const oax=other.prevX??other.x,oaz=other.prevZ??other.z,oay=other.prevY??other.y;
+   const rx=ax-oax,rz=az-oaz;
+   const vx=(b.x-ax)-((other.x)-oax),vz=(b.z-az)-((other.z)-oaz);
+   const vv=vx*vx+vz*vz;
+   const q=vv>1e-10?THREE.MathUtils.clamp(-(rx*vx+rz*vz)/vv,0,1):0;
+   const dx=rx+vx*q,dz=rz+vz*q;
+   const by=ay+(b.y-ay)*q,oy=oay+((other.y||0)-oay)*q;
+   if(Math.abs(by-oy)>1.25||Math.hypot(dx,dz)>=1.05)continue;
+   if(b.ai){b.alive=false;scene.remove(b.group);if(other===bikes[0]){kos++;score+=1000}}
+   else if(other.ai){other.alive=false;scene.remove(other.group);kos++;score+=1000}
   }
  }
 }
