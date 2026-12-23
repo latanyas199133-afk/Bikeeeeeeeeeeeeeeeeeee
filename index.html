@@ -61,16 +61,16 @@ for(const x of verticalPlatformLanes){
   support.position.set(x,PLATFORM_HEIGHT/2,z);scene.add(support);
  }
 }
-function platformHeightAt(x,z){
+function platformSurfaceAt(x,z){
  let h=0;
- // East-west bridges: flat decks with smooth 40-unit approach ramps.
+ // Surface height is only queried after a bike has actually entered a ramp.
+ // This prevents the deck/ramp footprint from lifting bikes driving below it.
  for(const laneZ of platformLanes){
   if(Math.abs(z-laneZ)>6.35||Math.abs(x)>128)continue;
   const ax=Math.abs(x);
   const candidate=ax<=88?PLATFORM_HEIGHT:PLATFORM_HEIGHT*(1-(ax-88)/40);
   h=Math.max(h,candidate);
  }
- // North-south bridges use the same profile, so every intersection is level.
  for(const laneX of verticalPlatformLanes){
   if(Math.abs(x-laneX)>6.35||Math.abs(z)>128)continue;
   const az=Math.abs(z);
@@ -78,6 +78,17 @@ function platformHeightAt(x,z){
   h=Math.max(h,candidate);
  }
  return h;
+}
+function enteredPlatformRamp(b){
+ // A ground-level bike only joins a skyway by crossing its outer ramp
+ // edge while moving inward. Being underneath a deck never counts.
+ for(const laneZ of platformLanes){
+  if(Math.abs(b.z-laneZ)<=5.8 && Math.abs(b.prevX)>128 && Math.abs(b.x)<=128 && Math.abs(b.x)<Math.abs(b.prevX))return true;
+ }
+ for(const laneX of verticalPlatformLanes){
+  if(Math.abs(b.x-laneX)<=5.8 && Math.abs(b.prevZ)>128 && Math.abs(b.z)<=128 && Math.abs(b.z)<Math.abs(b.prevZ))return true;
+ }
+ return false;
 }
 
 function makeBike(color,x,z,angle,ai=false){
@@ -152,7 +163,7 @@ for(const side of [-1,1]){
 }
 const glow=new THREE.PointLight(color,1.8,7);glow.position.set(0,.85,0);group.add(glow);
 group.position.set(x,0,z);group.rotation.y=angle;scene.add(group);
-return {group,x,z,y:0,vy:0,angle,speed:0,ai,alive:true,color,turn:0,trailTimer:0,think:0,vx:0,vz:0};
+return {group,x,z,y:0,vy:0,platformRide:false,angle,speed:0,ai,alive:true,color,turn:0,trailTimer:0,think:0,vx:0,vz:0};
 }
 bikes.push(makeBike(0x19eaff,-240,-240,Math.PI/2));bikes.push(makeBike(0xff3b91,240,-240,0,true));bikes.push(makeBike(0xffc23a,240,240,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-240,240,Math.PI,true));bikes.push(makeBike(0x45f06b,0,-270,0,true));
 let cameraReady=false;
@@ -194,7 +205,11 @@ for(let bounce=0;bounce<2&&remaining>1e-5;bounce++){
  b.angle=wrap(b.angle);b.speed*=.88;
  if(hitAxis==='x')b.x=Math.sign(b.x)*(LIMIT-.015);else b.z=Math.sign(b.z)*(LIMIT-.015);
 }
-const targetHeight=platformHeightAt(b.x,b.z);if(targetHeight>0){b.y=targetHeight;b.vy=0}else if(b.y>0){b.vy=(b.vy||0)-18*dt;b.y=Math.max(0,b.y+b.vy*dt);if(b.y===0)b.vy=0}else{b.y=0;b.vy=0}b.group.position.set(b.x,b.y,b.z);b.group.rotation.y=b.angle;b.trailTimer-=dt;if(b.trailTimer<=0){addTrail(b);b.trailTimer=.04}}
+if(!b.platformRide && b.y<=0.001 && enteredPlatformRamp(b))b.platformRide=true;
+const targetHeight=b.platformRide?platformSurfaceAt(b.x,b.z):0;
+if(targetHeight>0){b.y=targetHeight;b.vy=0}
+else{b.platformRide=false;if(b.y>0){b.vy=(b.vy||0)-18*dt;b.y=Math.max(0,b.y+b.vy*dt);if(b.y===0)b.vy=0}else{b.y=0;b.vy=0}}
+b.group.position.set(b.x,b.y,b.z);b.group.rotation.y=b.angle;b.trailTimer-=dt;if(b.trailTimer<=0){addTrail(b);b.trailTimer=.04}}
 function wrap(a){while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;return a}
 function segmentDistance(px,pz,ax,az,bx,bz){const vx=bx-ax,vz=bz-az,len=vx*vx+vz*vz;if(len<1e-8)return Math.hypot(px-ax,pz-az);const t=THREE.MathUtils.clamp(((px-ax)*vx+(pz-az)*vz)/len,0,1);return Math.hypot(px-(ax+t*vx),pz-(az+t*vz))}
 function collide(){for(const b of bikes){if(!b.alive)continue;const ax=b.prevX??b.x,az=b.prevZ??b.z;for(const t of trailMarks){if(t.born<elapsed-TRAIL_LIFE||elapsed-t.born<.42||Math.abs((t.height||0)-b.y)>.9)continue;const ta=t.mesh.rotation.y,tx=Math.sin(ta)*.9,tz=Math.cos(ta)*.9;const hit=segmentDistance(t.mesh.position.x-tx,t.mesh.position.z-tz,ax,az,b.x,b.z);const hit2=segmentDistance(t.mesh.position.x+tx,t.mesh.position.z+tz,ax,az,b.x,b.z);const cross=Math.min(hit,hit2,segmentDistance(t.mesh.position.x,t.mesh.position.z,ax,az,b.x,b.z));if(cross<.88){b.alive=false;scene.remove(b.group);if(b.ai&&t.owner===bikes[0]){kos++;score+=1000}break}}if(!b.alive)continue;for(const other of bikes){if(other===b||!other.alive)continue;const d=segmentDistance(other.x,other.z,ax,az,b.x,b.z);if(d<1.05){if(b.ai){b.alive=false;scene.remove(b.group);if(other===bikes[0]){kos++;score+=1000}}else if(other.ai){other.alive=false;scene.remove(other.group);kos++;score+=1000}}}}}
