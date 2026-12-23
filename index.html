@@ -26,83 +26,72 @@ for(let i=0;i<16;i++){const a=i*Math.PI/8,x=Math.sin(a)*74,z=Math.cos(a)*74;cons
 for(let i=0;i<4;i++){const a=i*Math.PI/2;const p=new THREE.PointLight(i%2?0xff398b:0x28dfff,20,28);p.position.set(Math.cos(a)*74,4,Math.sin(a)*74);scene.add(p)}
 function makeBike(color,x,z,angle,ai=false){
 const group=new THREE.Group();group.scale.setScalar(1.3);
-const glowMat=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.8,metalness:.35,roughness:.22});
-const shell=new THREE.MeshStandardMaterial({color:0x172334,metalness:.88,roughness:.2});
-const dark=new THREE.MeshStandardMaterial({color:0x050a12,metalness:.65,roughness:.28});
-function part(geometry,material,px,py,pz,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geometry,material);o.position.set(px,py,pz);o.rotation.set(rx,ry,rz);group.add(o);return o}
-// Shotaro-inspired low, enclosed lightcycle. Forward is +Z; the two wheels
-// sit in line like a motorcycle, with broad side fairings hiding their hubs.
-function loft(rings,material,segments=20){
- const positions=[],indices=[];
- for(const [z,w,bottom,top] of rings){
-  const cy=(bottom+top)/2,ry=(top-bottom)/2;
-  for(let j=0;j<segments;j++){
-   const a=j/segments*Math.PI*2;
-   positions.push(Math.cos(a)*w,cy+Math.sin(a)*ry,z);
-  }
- }
- for(let i=0;i<rings.length-1;i++)for(let j=0;j<segments;j++){
-  const a=i*segments+j,b=i*segments+(j+1)%segments,c=(i+1)*segments+j,d=(i+1)*segments+(j+1)%segments;
-  indices.push(a,b,c,b,d,c);
- }
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();
- return part(g,material,0,0,0);
-}
-const body=loft([
- [-1.28,.035,.57,.64],[-1.12,.22,.43,.79],[-.82,.32,.37,.83],
- [-.42,.34,.35,.82],[.12,.34,.35,.84],[.52,.30,.39,.91],
- [.82,.24,.48,.98],[1.08,.14,.58,.91],[1.28,.025,.68,.73]
-],shell,24);
- // Enclosed wheel pods: circular tires with solid aerodynamic covers on both sides.
-for(const wz of [-.91,.94]){
- part(new THREE.TorusGeometry(.47,.075,12,40),dark,0,.49,wz,0,Math.PI/2);
+const glowMat=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.65,metalness:.48,roughness:.24});
+const shell=new THREE.MeshStandardMaterial({color:0x182536,metalness:.9,roughness:.2});
+const panelMat=new THREE.MeshStandardMaterial({color:0x0b1421,metalness:.82,roughness:.23,side:THREE.DoubleSide});
+const dark=new THREE.MeshStandardMaterial({color:0x03070d,metalness:.62,roughness:.3});
+const rubber=new THREE.MeshStandardMaterial({color:0x05070b,metalness:.05,roughness:.88});
+const silver=new THREE.MeshStandardMaterial({color:0x71889b,metalness:.9,roughness:.2});
+function part(g,m,px,py,pz,rx=0,ry=0,rz=0){const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);o.rotation.set(rx,ry,rz);group.add(o);return o}
+function tube(points,r,m){const c=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));return part(new THREE.TubeGeometry(c,Math.max(24,points.length*8),r,8,false),m,0,0,0)}
+function beam(a,b,r,m){const v=new THREE.Vector3(...a),w=new THREE.Vector3(...b),d=w.clone().sub(v);const o=part(new THREE.CylinderGeometry(r*.8,r,d.length(),12),m,...v.clone().add(w).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o}
+// The wheels are genuinely in-line, with the tire shoulders tucked into sculpted pods.
+for(const wz of [-1.02,1.02]){
+ part(new THREE.TorusGeometry(.455,.105,14,48),rubber,0,.49,wz,0,Math.PI/2);
+ part(new THREE.TorusGeometry(.355,.045,10,48),shell,0,.49,wz,0,Math.PI/2);
  for(const side of [-1,1]){
-  const disc=part(new THREE.CylinderGeometry(.405,.405,.035,40),shell,side*.30,.49,wz,0,0,Math.PI/2);
-  const ring=part(new THREE.TorusGeometry(.365,.025,8,40),glowMat,side*.325,.49,wz,0,Math.PI/2);
-  part(new THREE.CylinderGeometry(.105,.105,.045,24),glowMat,side*.33,.49,wz,0,0,Math.PI/2);
+  part(new THREE.CylinderGeometry(.29,.29,.075,40),dark,side*.105,.49,wz,0,0,Math.PI/2);
+  part(new THREE.TorusGeometry(.265,.018,8,40),glowMat,side*.15,.49,wz,0,Math.PI/2);
+  part(new THREE.CylinderGeometry(.105,.105,.09,28),silver,side*.16,.49,wz,0,0,Math.PI/2);
+  part(new THREE.CylinderGeometry(.052,.052,.095,20),glowMat,side*.19,.49,wz,0,0,Math.PI/2);
  }
 }
- // Wide, blade-like side panels create the Shotaro's long continuous lower silhouette.
-function sidePanel(side,points){
- const shape=new THREE.Shape();
- points.forEach(([z,y],i)=>i?shape.lineTo(z,y):shape.moveTo(z,y));
- shape.closePath();
- const g=new THREE.ShapeGeometry(shape);
- const pos=g.attributes.position;
- for(let i=0;i<pos.count;i++){const z=pos.getX(i),y=pos.getY(i);pos.setXYZ(i,side*.335,y,z)}
- pos.needsUpdate=true;g.computeVertexNormals();
- const mat=new THREE.MeshStandardMaterial({color:0x101c2a,metalness:.82,roughness:.24,side:THREE.DoubleSide});
- group.add(new THREE.Mesh(g,mat));
- const edgePts=points.map(([z,y])=>new THREE.Vector3(side*.36,y,z));
- edgePts.push(edgePts[0]);
- const edge=new THREE.CatmullRomCurve3(edgePts);
- part(new THREE.TubeGeometry(edge,48,.022,7,false),glowMat,0,0,0);
+// Main monocoque: a low central motorcycle spine, tapered nose and raised tail.
+function loft(rings,material,segments=28){
+ const v=[],idx=[];
+ for(const [zz,w,lo,hi] of rings){const cy=(lo+hi)/2,ry=(hi-lo)/2;for(let j=0;j<segments;j++){const a=j/segments*Math.PI*2;v.push(Math.cos(a)*w,cy+Math.sin(a)*ry,zz)}}
+ for(let i=0;i<rings.length-1;i++)for(let j=0;j<segments;j++){const a=i*segments+j,b=i*segments+(j+1)%segments,c=(i+1)*segments+j,d=(i+1)*segments+(j+1)%segments;idx.push(a,c,b,b,c,d)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return part(g,material,0,0,0)
 }
-const panelProfile=[
- [-1.24,.65],[-1.12,.78],[-.78,.81],[-.40,.79],[.10,.80],
- [.52,.88],[.87,.91],[1.12,.79],[.98,.63],[.55,.56],
- [.10,.53],[-.45,.52],[-.92,.55]
-];
-for(const side of [-1,1])sidePanel(side,panelProfile);
- // A compact raised tank/canopy, not a tall bulb sitting on top of the bike.
-loft([[-.70,.13,.79,.91],[-.46,.20,.79,1.00],[-.02,.19,.80,1.02],[.34,.15,.82,.99],[.60,.08,.86,.91]],dark,18);
- // Short, swept forks and rear swingarm visibly meet the wheel housings.
+loft([[-1.43,.025,.62,.68],[-1.25,.16,.48,.79],[-.98,.245,.39,.87],[-.64,.28,.37,.88],[-.20,.30,.37,.86],[.28,.29,.39,.88],[.66,.25,.44,.91],[.98,.19,.51,.88],[1.25,.12,.60,.78],[1.43,.018,.68,.72]],shell);
+// Sculpted, convex side fairings. These are surfaces with real depth, not flat cut-out plates.
+function fairing(side){
+ const sections=[[-1.30,.12,.69],[-1.10,.31,.79],[-.78,.39,.83],[-.38,.37,.81],[.12,.35,.83],[.55,.32,.88],[.88,.27,.88],[1.15,.18,.77],[1.31,.06,.70]];
+ const verts=[],indices=[],steps=5;
+ for(const [zz,w,cy] of sections){
+  for(let k=0;k<=steps;k++){const t=k/steps;const bulge=Math.sin(Math.PI*t);verts.push(side*(.18+w*bulge),cy-.22+.43*t,zz)}
+ }
+ for(let i=0;i<sections.length-1;i++)for(let k=0;k<steps;k++){const a=i*(steps+1)+k,b=a+1,c=a+steps+1,d=c+1;if(side>0)indices.push(a,b,c,b,d,c);else indices.push(a,c,b,b,c,d)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(indices);g.computeVertexNormals();part(g,panelMat,0,0,0);
+ const edge=[[-1.27,.60],[-1.08,.76],[-.78,.82],[-.35,.80],[.18,.82],[.58,.87],[.91,.84],[1.18,.72],[1.29,.68]].map(([zz,yy])=>[side*.20,yy,zz]);
+ tube(edge,.024,glowMat);
+ tube([[-1.1,.49,-.88],[-.72,.47,-.96],[-.28,.46,-.91],[.22,.48,-.88],[.68,.53,-.82],[1.02,.60,-.65]].map(([xx,yy,zz])=>[side*Math.abs(xx),yy,zz]),.012,glowMat);
+}
+fairing(-1);fairing(1);
+// Pronounced front cowl and a separate rear tail give it a recognizable superbike profile.
+loft([[.63,.19,.78,.91],[.86,.22,.79,1.00],[1.10,.18,.75,.99],[1.34,.12,.70,.91],[1.52,.035,.72,.78]],shell,24);
+loft([[-1.52,.025,.70,.73],[-1.38,.12,.68,.83],[-1.18,.19,.65,.86],[-.98,.17,.68,.84],[-.80,.11,.72,.81]],shell,22);
+// Recessed seat pad and a raised narrow tank spine.
+part(new THREE.CapsuleGeometry(.13,.43,4,12),dark,0,.875,-1.17,Math.PI/2,0,0);
+loft([[-.78,.11,.83,.91],[-.55,.17,.82,1.00],[-.18,.18,.82,1.04],[.18,.14,.83,1.00],[.43,.07,.87,.94]],dark,20);
+// Forks, swingarms, twin rear shocks, and foot controls remain visible under the shell.
 for(const side of [-1,1]){
- function strut(a,b,r=.035,material=shell){
-  const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),delta=vb.clone().sub(va);
-  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.75,r,delta.length(),12),material);
-  mesh.position.copy(va.add(vb).multiplyScalar(.5));
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());group.add(mesh);
- }
- strut([side*.19,.77,.56],[side*.22,.49,.94],.04);
- strut([side*.18,.65,-.55],[side*.22,.49,-.91],.035);
+ beam([side*.19,.75,.49],[side*.25,.49,1.02],.038,silver);
+ beam([side*.19,.58,-.57],[side*.23,.49,-1.02],.04,silver);
+ beam([side*.25,.49,-1.02],[side*.12,.76,-.60],.045,shell);
+ beam([side*.24,.49,-1.02],[side*.15,.79,-.58],.018,glowMat);
+ beam([side*.20,.73,-.68],[side*.24,.49,-.98],.022,glowMat);
+ part(new THREE.BoxGeometry(.18,.045,.20),dark,side*.29,.43,-.43);
 }
- // Thin front visor and rear light strip finish the silhouette.
-part(new THREE.BoxGeometry(.34,.035,.08),glowMat,0,.91,1.11);
-part(new THREE.BoxGeometry(.28,.035,.06),glowMat,0,.72,-1.22);
-const glow=new THREE.PointLight(color,2.8,9);glow.position.set(0,1,0);group.add(glow);
+// Small circular headlamp, top-mounted steering plate, and thin tail light.
+part(new THREE.CylinderGeometry(.105,.105,.055,32),glowMat,0,.79,1.49,Math.PI/2,0,0);
+part(new THREE.CylinderGeometry(.067,.067,.06,24),new THREE.MeshBasicMaterial({color:0xeaffff}),0,.79,1.525,Math.PI/2,0,0);
+part(new THREE.BoxGeometry(.42,.035,.13),dark,0,.91,.83);
+for(const side of [-1,1])beam([0,.91,.85],[side*.34,.88,.72],.018,silver);
+part(new THREE.BoxGeometry(.28,.035,.055),glowMat,0,.77,-1.49);
+tube([[-.22,.82,1.22],[-.16,.90,1.38],[0,.94,1.47],[.16,.90,1.38],[.22,.82,1.22]],.018,glowMat);
+const glow=new THREE.PointLight(color,2.2,8);glow.position.set(0,.9,0);group.add(glow);
 group.position.set(x,0,z);group.rotation.y=angle;scene.add(group);
-
 return {group,x,z,angle,speed:0,ai,alive:true,color,turn:0,trailTimer:0,think:0,vx:0,vz:0};
 }
 bikes.push(makeBike(0x19eaff,-60,-60,Math.PI/2));bikes.push(makeBike(0xff3b91,60,-60,0,true));bikes.push(makeBike(0xffc23a,60,60,-Math.PI/2,true));bikes.push(makeBike(0x9c75ff,-60,60,Math.PI,true));
